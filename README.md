@@ -1,5 +1,9 @@
 # 🌍 Footprints
 
+<p align="center">
+  <img src="assets/social-preview.png" alt="Footprints" width="800">
+</p>
+
 An interactive, single-page visualization of personal travel history built with D3.js. No build tooling, no backend — just a static HTML page served over HTTP.
 
 ## Features
