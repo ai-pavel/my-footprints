@@ -1,7 +1,7 @@
-# 🌍 Footprints
+# 🌍 My Footprints
 
 <p align="center">
-  <img src="assets/social-preview.png" alt="Footprints" width="800">
+  <img src="assets/social-preview.png" alt="My Footprints" width="800">
 </p>
 
 An interactive, single-page visualization of personal travel history built with D3.js. No build tooling, no backend — just a static HTML page served over HTTP.
@@ -81,7 +81,7 @@ The site is deployed to GitHub Pages by `.github/workflows/pages.yml` on every p
 
 One-time setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**.
 
-Once deployed, the map is available at https://ai-pavel.github.io/footprints/.
+Once deployed, the map is available at https://ai-pavel.github.io/my-footprints/.
 
 ## Tests
 
