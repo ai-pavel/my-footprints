@@ -83,6 +83,5 @@
         { "city": "New York", "types": [{ "mode": "heli", "date": "2023-02-08" }], "coordinates": [-74.0060, 40.7128] },
         { "city": "Mauritius", "types": [{ "mode": "heli", "date": "2022-12-20" }, { "mode": "plane", "date": "2022-12-21" }], "coordinates": [57.5522, -20.3484] },
         { "city": "Headcorn", "types": [{ "mode": "heli", "date": "2021-07-17" }], "coordinates": [0.6290, 51.1590] }
-    ],
-    "aviationIcons": { "plane": "✈️", "heli": "🚁" }
+    ]
 }

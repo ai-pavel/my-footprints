@@ -6,14 +6,14 @@
     --text-light: #64748b;
     
     /* Status Colors */
-    --highlight: #0077be; /* Ocean Blue */
-    --residence: #581c87; /* Residence (Dark Purple) */
+    --highlight: #087fa5; /* Ocean Blue */
+    --residence: #7946ba; /* Residence (Dark Purple) */
     --layover: #f59e0b; /* Layover (Orange) */
     
-    --country-base: #e2e8f0;
+    --country-base: #d4e1e5;
     --country-stroke: #ffffff;
-    --water: #f1f5f9;
-    --border: #e2e8f0;
+    --water: #e5f4fa;
+    --border: #d4e1e5;
     --shadow: 0 4px 15px rgba(0,0,0,0.1);
 
     /* Texture Variables (Light) */
@@ -22,23 +22,23 @@
 }
 
 [data-theme="dark"] {
-    --bg-color: #0f172a;
+    --bg-color: #0b1526;
     --panel-bg: rgba(30, 41, 59, 0.95);
-    --text-color: #f1f5f9;
+    --text-color: #e5f4fa;
     --text-light: #94a3b8;
     
-    --highlight: #38bdf8; /* Lighter Blue for contrast in dark mode */
-    --residence: #7e22ce;
+    --highlight: #0787a6; /* Lighter Blue for contrast in dark mode */
+    --residence: #8055ce;
     --layover: #fbbf24;
     
-    --country-base: #1e293b;
-    --country-stroke: #0f172a;
-    --water: #0f172a;
+    --country-base: #263750;
+    --country-stroke: #0b1526;
+    --water: #0b1526;
     --border: #334155;
     --shadow: 0 4px 15px rgba(0,0,0,0.4);
 
     /* Texture Variables (Dark) */
-    --dot-color: #1e293b;
+    --dot-color: #263750;
     --vignette: rgba(0, 0, 0, 0.6);
 }
 
@@ -52,46 +52,54 @@ body {
     overflow: hidden; 
     transition: background-color 0.3s;
     
-    /* Dot Pattern + Vignette */
-    background-image: 
-        radial-gradient(var(--dot-color) 1.5px, transparent 1.5px),
-        radial-gradient(circle at center, transparent 40%, var(--vignette) 100%);
-    background-size: 30px 30px, 100% 100%;
-    background-attachment: fixed;
+    background-image: radial-gradient(ellipse at 55% 43%, transparent 30%, var(--vignette));
 }
 
-/* --- MAP STYLES --- */
-#map-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; cursor: grab; }
+#map-container { position: absolute; inset: 0; z-index: 1; cursor: grab; }
 #map-container:active { cursor: grabbing; }
-
-path.country { 
-    fill: var(--country-base); 
-    stroke: var(--country-stroke); 
-    stroke-width: 0.5px; 
-    transition: fill 0.3s, d 0.7s ease; 
-    vector-effect: non-scaling-stroke; 
+#map-error { position: absolute; bottom: 16px; left: 16px; background: var(--panel-bg); padding: 12px; border-radius: 8px; }
+.country {
+    fill: var(--country-base);
+    stroke: var(--country-stroke);
+    stroke-width: .65px;
+    vector-effect: non-scaling-stroke;
+    transition: fill .25s;
+    stroke-linejoin: round;
 }
-
-path.country.visited, 
-path.country.residence, 
-path.country.layover { 
-    cursor: pointer; 
+.country.visited { fill: var(--highlight); }
+.country.residence { fill: var(--residence); }
+.country.layover { fill: var(--layover); stroke-dasharray: 3 2; }
+.country:is(.visited,.residence,.layover):hover { cursor: pointer; stroke: var(--text-color); stroke-width: 1.4px; }
+#island-layer g { cursor: pointer; color: var(--highlight); }
+#island-layer .residence { color: var(--residence); }
+#island-layer .layover { color: var(--layover); }
+#island-layer line { stroke: currentColor; stroke-width: 1.2px; pointer-events: none; }
+#island-layer circle { fill: var(--water); stroke: currentColor; stroke-opacity: .55; }
+#island-layer g:hover circle { stroke-opacity: 1; stroke-width: 2px; }
+#island-layer path { fill: currentColor; stroke: currentColor; stroke-width: .5px; stroke-linejoin: round; }
+#island-layer [data-code="MDV"] path { stroke-width: 1.15px; vector-effect: non-scaling-stroke; }
+#dot-layer g { cursor: pointer; }
+.location-dot {
+    stroke: white;
+    stroke-width: 1.35px;
+    fill: #064c73;
+    filter: drop-shadow(0 1px 2px #001e3855);
+    transition: r .2s, fill .2s;
 }
-
-path.country:hover { fill-opacity: 0.8; stroke: var(--text-color); stroke-width: 2px; }
-
-/* Strict CSS Priority */
-path.country.residence { fill: var(--residence) !important; fill-opacity: 1; }
-path.country.visited { fill: var(--highlight); fill-opacity: 1; }
-path.country.layover { fill: var(--layover); fill-opacity: 1; stroke-dasharray: 2; }
-
-/* Dots */
-circle.location-dot { stroke: var(--panel-bg); stroke-width: 0.5px; transition: 0.2s, cx 0.7s ease, cy 0.7s ease; cursor: pointer; opacity: 1; }
-circle.location-dot:hover { stroke-width: 2px; fill: var(--text-color) !important; z-index: 100; }
-
-circle.dot-visit { fill: var(--highlight); }
-circle.dot-residence { fill: var(--residence); }
-circle.dot-layover { fill: var(--layover); }
+[data-theme="dark"] .trip circle { fill: #55e4ff; stroke: #103451; }
+#dot-layer .residence circle { fill: #4c188a; filter: drop-shadow(0 0 4px #cfa0ff); }
+#dot-layer .layover circle { fill: #fffbeb; stroke: #d97706; stroke-width: 2px; }
+.cluster circle { fill: #17314b; stroke: #b8edff; }
+#dot-layer g:hover circle { stroke-width: 2.5px; stroke: #fff; fill: #036a89; }
+#dot-layer text { pointer-events: none; font: 600 12px system-ui; }
+.cluster text { text-anchor: middle; fill: white; }
+.pin text { fill: var(--text-color); stroke: var(--panel-bg); stroke-width: 3px; paint-order: stroke; }
+#aviation-layer rect { fill: var(--panel-bg); stroke: var(--border); }
+#aviation-layer use.icon { width: 18px; height: 18px; color: var(--ink); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .location-dot { animation: arrive .32s ease-out; transform-box: fill-box; transform-origin: center; }
+}
+@keyframes arrive { from { transform: scale(.25); opacity: 0; } }
 
 /* Tooltip */
 #tooltip { position: absolute; background: var(--panel-bg); color: var(--text-color); padding: 6px 10px; border-radius: 4px; font-size: 0.8rem; pointer-events: none; box-shadow: var(--shadow); opacity: 0; z-index: 1000; border: 1px solid var(--border); transition: opacity 0.1s; backdrop-filter: blur(5px); }
@@ -113,8 +121,35 @@ circle.dot-layover { fill: var(--layover); }
 .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
 h1 { font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; margin: 0; }
 
-/* Theme Toggle Icon */
-#theme-toggle-icon { cursor: pointer; transition: transform 0.2s; font-size: 1.4rem; user-select: none; margin-left: 15px; }
+/* Shared SVG symbols */
+:root { --ink: #077797; }
+[data-theme="dark"] { --ink: #69dbf1; }
+.icon {
+    display: inline-block;
+    width: 1.15em;
+    height: 1.15em;
+    vertical-align: -.22em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+#stats-trigger .icon, .control-label .icon, .stat-group .icon, .visit-card .icon, .select-field .icon { color: var(--ink); }
+#stats-trigger .icon { width: 20px; height: 20px; }
+.cardinal-south .icon { transform: rotate(180deg); }
+.cardinal-west .icon { transform: rotate(-90deg); }
+.cardinal-east .icon { transform: rotate(90deg); }
+[title="Approximate"] { cursor: help; margin-inline: 4px; }
+.select-field { position: relative; }
+.select-field .icon { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; width: 16px; height: 16px; }
+.select-field select.proj-select { padding-left: 30px; min-height: 30px; width: 138px; }
+.select-field select:focus-visible { outline: 2px solid var(--ink); }
+.close-btn .icon { width: 20px; height: 20px; }
+#theme-toggle-icon { background: none; border: none; color: var(--ink); }
+[data-theme="dark"] #theme-toggle-icon { color: #ffc461; }
+#theme-toggle-icon { cursor: pointer; transition: transform 0.2s; font-size: 1.2rem; user-select: none; margin-left: 15px; }
 #theme-toggle-icon:hover { transform: scale(1.2); }
 
 /* Legend Row */
@@ -140,7 +175,7 @@ h1 { font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; ga
     user-select: none;
 }
 .collapsible-header:hover { color: var(--highlight); }
-.chevron { transition: transform 0.2s; font-size: 0.7rem; color: var(--text-light); }
+.chevron { transition: transform 0.2s; font-size: .9rem; color: var(--text-light); }
 .collapsible-header.open .chevron { transform: rotate(180deg); }
 
 .collapsible-body {

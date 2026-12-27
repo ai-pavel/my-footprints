@@ -3,17 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🌍 Footprints</title>
+    <link rel="icon" href="src/footprints.svg" type="image/svg+xml">
+    <title>Footprints</title>
     
-    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="src/vendor/d3.min.js"></script>
+    <script src="src/vendor/topojson-client.min.js"></script>
     <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
 
 <div id="floating-panel">
     <div class="panel-header">
-        <h1>🌍 Footprints</h1>
-        <span id="theme-toggle-icon" onclick="toggleTheme()" title="Toggle Dark Mode">🌚</span>
+        <h1><img src="src/footprints.svg" alt="" width="30" height="30">Footprints</h1>
+        <button id="theme-toggle-icon" onclick="toggleTheme()" aria-label="Switch to dark theme"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#moon"/></svg></button>
     </div>
     
     <div class="legend-row">
@@ -30,7 +32,7 @@
 
     <div class="collapsible-header" id="controls-trigger" onclick="toggleControls()">
         <span>Controls</span>
-        <span id="controls-chevron" class="chevron">▼</span>
+        <span id="controls-chevron" class="chevron"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#down"/></svg></span>
     </div>
 
     <div class="collapsible-body" id="controls-body">
@@ -40,13 +42,13 @@
             <span id="current-date-label">Loading...</span>
         </div>
         <div class="timeline-controls">
-            <button class="play-btn" id="play-pause-btn" onclick="togglePlay()">▶</button>
+            <button class="play-btn" id="play-pause-btn" onclick="togglePlay()" aria-label="Play history"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#play"/></svg></button>
             <input type="range" id="time-slider" min="0" max="100" value="100" oninput="handleSliderChange()">
         </div>
     </div>
 
     <div class="control-row">
-        <span class="control-label">Aviation</span>
+        <span class="control-label" title="Flights without companion data appear only under All"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#plane"/></svg> Aviation</span>
         <label class="toggle-switch" title="Toggle aviation layer">
             <input type="checkbox" id="aviation-toggle" onchange="toggleAviation()">
             <span class="toggle-slider"></span>
@@ -55,37 +57,42 @@
 
     <div class="control-row">
         <span class="control-label">Companion</span>
-        <select class="proj-select" id="companion-filter" onchange="changeCompanionFilter()">
+        <div class="select-field"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#all"/></svg>
+        <select aria-label="Companion" class="proj-select" id="companion-filter" onchange="changeCompanionFilter()">
             <option value="all" selected>All</option>
-            <option value="solo">👤 Solo</option>
-            <option value="partner">👥 Couple</option>
-            <option value="family">👨‍👩‍👧 Family</option>
+            <option value="solo">Solo</option>
+            <option value="partner">Couple</option>
+            <option value="family">Family</option>
         </select>
+        </div>
     </div>
 
     <div class="control-row">
         <span class="control-label">Projection</span>
-        <select class="proj-select" id="projection-select" onchange="updateProjection()">
-            <option value="mercator" selected>🌐 Mercator</option>
-            <option value="natural">🌍 Natural Earth</option>
-            <option value="flat">🗺️ Flat Earth</option>
+        <div class="select-field"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#mercator"/></svg>
+        <select aria-label="Projection" class="proj-select" id="projection-select" onchange="updateProjection()">
+            <option value="mercator" selected>Mercator</option>
+            <option value="natural">Natural Earth</option>
+            <option value="flat">Flat Earth</option>
         </select>
+        </div>
     </div>
     </div>
 </div>
 
 <div id="map-container">
+    <div id="map-error" role="status" hidden>Map data unavailable. Reload to retry.</div>
     <div id="tooltip"></div>
 </div>
 
 <button id="stats-trigger" onclick="toggleStatsPanel()">
-    <span>View Stats</span><span style="font-size: 1.2em">📊</span>
+    <span>View Stats</span><svg class="icon" aria-hidden="true"><use href="src/icons.svg#stats"/></svg>
 </button>
 
 <div id="stats-overlay">
     <div class="stats-header">
         <h2>Travel Statistics</h2>
-        <button class="close-btn" onclick="toggleStatsPanel()">×</button>
+        <button class="close-btn" onclick="toggleStatsPanel()" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#close"/></svg></button>
     </div>
     <div class="stats-content">
         <div class="stat-group">
@@ -128,11 +135,11 @@
 <div id="sidebar">
     <div class="sidebar-header">
         <h2 id="sidebar-title">Location</h2>
-        <button class="close-btn" onclick="closeSidebar()">×</button>
+        <button class="close-btn" onclick="closeSidebar()" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#close"/></svg></button>
     </div>
     <div class="sidebar-content" id="sidebar-body"></div>
 </div>
 
-<script src="src/app.js"></script>
+<script type="module" src="src/app.js"></script>
 </body>
 </html>

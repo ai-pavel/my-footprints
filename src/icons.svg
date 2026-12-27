@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="moon" viewBox="0 0 24 24">
+    <path d="M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z" fill="currentColor" fill-opacity=".13"/>
+    <path d="M17 2v6m-3-3h6M12 9v2m-1-1h2"/>
+  </symbol>
+  <symbol id="sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="5" fill="currentColor" fill-opacity=".18"/>
+    <path d="M12 1.5V4m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8m0-14.8-1.8 1.8M6.4 17.6l-1.8 1.8"/>
+  </symbol>
+  <symbol id="stats" viewBox="0 0 24 24">
+    <path d="M4 20v-5m8 5V9m8 11V5" stroke-width="4"/>
+    <path d="M3 10l8-7 3 1"/>
+  </symbol>
+  <symbol id="solo" viewBox="0 0 24 24">
+    <circle cx="12" cy="7.2" r="4"/>
+    <path d="M4.5 21a7.5 7.5 0 0 1 15 0Z" fill="currentColor" fill-opacity=".14"/>
+  </symbol>
+  <symbol id="partner" viewBox="0 0 24 24">
+    <circle cx="8.5" cy="8" r="3.7"/>
+    <path d="M2 20a6.5 6.5 0 0 1 13 0Z" fill="currentColor" fill-opacity=".14"/>
+    <path d="M15 4.6a3.7 3.7 0 0 1 0 7.2m2 2A6.5 6.5 0 0 1 22 20h-3"/>
+  </symbol>
+  <symbol id="family" viewBox="0 0 24 24">
+    <circle cx="6.5" cy="6" r="3"/><circle cx="17.5" cy="6" r="3"/>
+    <path d="M6.5 11.5Q1 12 1.5 19H4m13.5-7.5Q23 12 22.5 19H20"/>
+    <circle cx="12" cy="13" r="2.6"/>
+    <path d="M7.5 21a4.5 4.5 0 0 1 9 0Z" fill="currentColor" fill-opacity=".14"/>
+  </symbol>
+  <symbol id="all" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/><path d="m7.5 12 3 3 6-6"/>
+  </symbol>
+  <symbol id="mercator" viewBox="0 0 24 24">
+    <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 12h20M9 4v16m6-16v16"/>
+  </symbol>
+  <symbol id="natural" viewBox="0 0 24 24">
+    <path d="M6 4Q-2 12 6 20H18Q26 12 18 4ZM2 12h20M10 4q-4 8 0 16m4-16q4 8 0 16"/>
+  </symbol>
+  <symbol id="flat" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><path d="M12 2.5v19M2.5 12h19"/>
+  </symbol>
+  <symbol id="plane" viewBox="0 0 24 24">
+    <path transform="rotate(38 12 12)" fill="currentColor" stroke-width="1.2"
+      d="M10.7 4Q12-1 13.3 4l.4 5 8 5v1.8l-8.2-2.4-.3 5 2.6 2.2V22L12 21l-3.8 1v-1.4l2.6-2.2-.3-5-8.2 2.4V14l8-5Z"/>
+  </symbol>
+  <symbol id="heli" viewBox="0 0 24 24">
+    <path d="M7 4h14m-7 0v4M2 8l2 5 5 1m-6-3h6m3 5.5V20m6-3.5V20m-9 0h11l1-1"/>
+    <path d="M9 8h6a7 7 0 0 1 7 7q0 1.5-2 1.5h-7q-4 0-4-4Z" fill="currentColor" fill-opacity=".2"/>
+    <path d="M15 8v5h6"/>
+  </symbol>
+  <symbol id="direction" viewBox="0 0 24 24">
+    <path d="M12 2 4 21l8-4 8 4Z"/><path d="M12 2v15l8 4Z" fill="currentColor"/>
+  </symbol>
+  <symbol id="approximate" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.5"/><path d="M7 10q2-2 5 0t5 0M7 14q2-2 5 0t5 0"/>
+  </symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z" fill="currentColor"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+</svg>
