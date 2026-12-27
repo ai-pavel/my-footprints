@@ -1,4 +1,5 @@
-import { makeView } from './projections.mjs';
+import { setupGallery } from './gallery.js';
+import { makeView, initialRotation } from './projections.mjs';
 import { islandLayer } from './islands.js';
 import { cluster } from './model.mjs';
 import { decodeWorld } from './geography.mjs';
@@ -236,6 +237,7 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
 
     function update(next) {
         state = next;
+        gallery.refresh();
         projectCities();
         paint();
         const visible = document.querySelector('#aviation-toggle').checked;
@@ -305,7 +307,7 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
         width = w;
         height = h;
         const type = document.querySelector('#projection-select').value;
-        if (reset) rotation = type === 'dual' ? [120,0] : [-25,-27];
+        if (reset) rotation = initialRotation(type);
         view = makeView(d3, type, w, h, rotation, getHome());
         dirty = false;
         const margin = view.globe ? Math.max(w,h)*4 : 100;
@@ -322,6 +324,10 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
             .scale(reset ? 1 : transform.k).translate(-x,-y));
         if (state) update(state);
     }
+    const gallery = setupGallery({
+        getHome, getCountries: () => state.countries, loadFeatures: () => geography(110),
+        onChange: () => layout(true)
+    });
     layout(true);
     new ResizeObserver(() => layout()).observe(container);
     return { update, reset: () => layout(true) };

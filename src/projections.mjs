@@ -1,3 +1,5 @@
+export const initialRotation = type => type === 'dual' ? [120,0] : [-25,-27];
+
 // The two hemispheres share a rotation. Their centers are antipodes.
 export function makeView(d3, type, w, h, rotation, home) {
     const center = [w/2, h/2];

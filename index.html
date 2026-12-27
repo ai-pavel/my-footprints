@@ -30,12 +30,12 @@
         </div>
     </div>
 
-    <div class="collapsible-header" id="controls-trigger" onclick="toggleControls()">
+    <button class="collapsible-header" id="controls-trigger" aria-expanded="false" aria-controls="controls-body" onclick="toggleControls()">
         <span>Controls</span>
         <span id="controls-chevron" class="chevron"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#down"/></svg></span>
-    </div>
+    </button>
 
-    <div class="collapsible-body" id="controls-body">
+    <div class="collapsible-body" id="controls-body" inert>
     <div class="timeline-container">
         <div class="time-display">
             <span>History</span>
@@ -69,16 +69,12 @@
 
     <div class="control-row">
         <span class="control-label">Projection</span>
-        <div class="select-field"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#mercator"/></svg>
-        <select aria-label="Projection" class="proj-select" id="projection-select" onchange="updateProjection()">
-            <option value="mercator" selected>Mercator</option>
-            <option value="natural">Natural Earth</option>
-            <option value="flat">Flat Earth</option>
-            <option value="globe">Globe</option>
-            <option value="dual">Dual Hemisphere</option>
-            <option value="home">Home Centered</option>
-        </select>
-        </div>
+        <button id="projection-select" value="mercator" aria-haspopup="dialog" aria-controls="projection-gallery"
+                title="Choose a projection" disabled>
+            <svg class="icon" aria-hidden="true"><use href="src/icons.svg#mercator"/></svg>
+            <span>Mercator</span>
+            <svg class="icon" aria-hidden="true"><use href="src/icons.svg#gallery"/></svg>
+        </button>
     </div>
     <div class="control-row" id="home-row" hidden>
         <label class="control-label" for="home-city">Center</label>
@@ -87,6 +83,21 @@
     <div id="projection-tip" hidden></div>
     </div>
 </div>
+
+<dialog id="projection-gallery" aria-labelledby="gallery-title">
+    <header>
+        <h2 id="gallery-title">Map projection</h2>
+        <button class="close-btn" aria-label="Close gallery"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#close"/></svg></button>
+    </header>
+    <div class="projection-grid">
+        <button value="mercator">Mercator</button>
+        <button value="natural">Natural Earth</button>
+        <button value="globe">Globe</button>
+        <button value="dual">Dual Hemisphere</button>
+        <button value="flat">Flat Earth</button>
+        <button value="home">Home Centered</button>
+    </div>
+</dialog>
 
 <div id="map-container">
     <div id="map-error" role="status" hidden>Map data unavailable. Reload to retry.</div>

@@ -8,7 +8,7 @@ An interactive, single-page visualization of personal travel history built with 
 
 ## Features
 
-- **Interactive world map** with pan/zoom (D3 zoom, scale 1–15) and six projections in Controls → Projection. Mercator is the default. Natural Earth and Flat Earth (polar azimuthal) show a flat map of the world.
+- **Interactive world map** with pan/zoom (D3 zoom, scale 1–15) and six projections in Controls → Projection. Open the gallery to choose Mercator (default), Natural Earth, Globe, Dual Hemisphere, Flat Earth or Home Centered. Previews reflect the active month, companion filter and home city. Press Escape to close without changing the map.
 - **Globe and Dual Hemisphere**. Drag to rotate, use Shift + drag to pan, and scroll to zoom. The two hemispheres rotate together and stack vertically in portrait mode. The globe hides markers beyond the horizon.
 - **Home Centered**. Controls → Center lists only cities of residence, ordered by the first date of residence. The earliest city (Tomsk, Russia) is selected by default. Rings show 1,000, 3,000, 5,000, 10,000 and 15,000 km on a spherical Earth. Labels are hidden when crowded.
 - **Timeline scrubber** that steps through months with recorded visits or flights with a play/pause button; countries and city dots appear as the timeline advances.
@@ -34,6 +34,7 @@ src/
   app.js          # timeline, stats, sidebar, theme
   map.js          # SVG layers, zoom, rotation and labels
   projections.mjs # projection layout and visibility
+  gallery.js      # on-demand SVG projection previews
   model.mjs       # visit filtering, aggregation and clustering
   geography.mjs   # country codes and TopoJSON conversion
   vendor/         # local D3 and topojson-client with licenses

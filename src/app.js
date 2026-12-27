@@ -158,8 +158,10 @@ d3.json("data/data.json").then((data) => {
     function toggleControls() {
         const body = document.getElementById("controls-body");
         const header = document.getElementById("controls-trigger");
-        body.classList.toggle("open");
-        header.classList.toggle("open");
+        const open = body.classList.toggle("open");
+        body.inert = !open;
+        header.classList.toggle("open", open);
+        header.setAttribute("aria-expanded", open);
     }
 
     function countryClick(e, code) {
