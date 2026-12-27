@@ -200,19 +200,24 @@ test('story-only transfers preserve the return to base, filter and original rout
     }
 });
 
-test('confirmed Vilnius departures animate through Oslo and Helsinki despite date ties', () => {
+test('Vilnius flights follow confirmed directions even when dates coincide', () => {
+    const flights = [
+        ['2014-02-25', 'Vilnius', 'Oslo'],
+        ['2014-04-14', 'Helsinki', 'Vilnius'],
+        ['2014-05-14', 'Belek', 'Vilnius']
+    ];
     for (const companion of ['all', 'solo']) {
         const routes = routeJourney(data.travels, companion, '2014-05');
         for (const events of [routes, storyStops(routes)]) {
-            for (const city of ['Oslo', 'Helsinki']) {
-                const i = events.findIndex(e => e.city === city);
-                assert.equal(events[i-1].city, 'Vilnius');
-                assert.equal(events[i].fromCity, 'Vilnius');
+            for (const [date, origin, destination] of flights) {
+                const i = events.findIndex(e => e.date === date && e.city === destination);
+                assert.ok(i > 0, destination);
+                assert.equal(events[i-1].city, origin);
+                assert.equal(events[i].fromCity, origin);
                 assert.deepEqual(events[i].from, events[i-1].coordinates);
                 assert.equal(events[i+1].city, 'Malaga');
-                assert.equal(events[i+1].fromCity, city);
+                assert.equal(events[i+1].fromCity, destination);
             }
-            assert.equal(events.find(e => e.date === '2014-05-14' && e.city === 'Vilnius').from, undefined);
         }
     }
 });
