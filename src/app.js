@@ -1,4 +1,4 @@
-import { snapshot, mapCode } from './model.mjs';
+import { snapshot, mapCode, residenceCities } from './model.mjs';
 import { createMap } from './map.js';
 
 d3.json("data/data.json").then((data) => {
@@ -452,7 +452,14 @@ d3.json("data/data.json").then((data) => {
 
     window.toggleAccordion = (id) => { document.getElementById(id).classList.toggle('show'); }
 
-    const map = createMap({ showTooltip, hideTooltip, countryClick, cityClick });
+    const homeCity = document.querySelector('#home-city');
+    const cities = residenceCities(data.travels);
+    for (const city of cities) {
+        homeCity.add(new Option(city.city + ', ' + city.country_name, city.key));
+    }
+    const map = createMap({ showTooltip, hideTooltip, countryClick, cityClick,
+        getHome: () => cities[homeCity.selectedIndex].coordinates });
+
     initTimeline();
 
     // Expose handlers referenced by inline onclick/oninput/onchange attributes in index.html

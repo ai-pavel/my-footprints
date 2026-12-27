@@ -74,9 +74,17 @@
             <option value="mercator" selected>Mercator</option>
             <option value="natural">Natural Earth</option>
             <option value="flat">Flat Earth</option>
+            <option value="globe">Globe</option>
+            <option value="dual">Dual Hemisphere</option>
+            <option value="home">Home Centered</option>
         </select>
         </div>
     </div>
+    <div class="control-row" id="home-row" hidden>
+        <label class="control-label" for="home-city">Center</label>
+        <select class="proj-select" id="home-city" onchange="updateProjection()"></select>
+    </div>
+    <div id="projection-tip" hidden></div>
     </div>
 </div>
 

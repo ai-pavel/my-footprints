@@ -57,4 +57,14 @@
   <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.5"/>
+    <g transform="rotate(25 12 12)"><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/></g>
+  </symbol>
+  <symbol id="dual" viewBox="0 0 24 24">
+    <circle cx="6" cy="12" r="5"/><circle cx="18" cy="12" r="5"/><path d="M6 7q-4 5 0 10m12-10q4 5 0 10"/>
+  </symbol>
+  <symbol id="home" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.5"/><path d="M6 12l6-5 6 5m-10-1v6h8v-6"/>
+  </symbol>
 </svg>

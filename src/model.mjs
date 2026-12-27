@@ -2,6 +2,20 @@ const priority = { layover: 1, trip: 2, residence: 3 };
 const uk = new Set(['ENG', 'SCT', 'WLS', 'NIR']);
 export const mapCode = code => uk.has(code) ? 'GBR' : code;
 
+export function residenceCities(travels) {
+    const cities = new Map();
+    for (const city of travels) {
+        if (city.type !== 'residence') continue;
+        const key = city.country_code + '/' + city.city;
+        for (const { date } of city.visits) {
+            if (!cities.has(key) || date < cities.get(key).since) {
+                cities.set(key, { ...city, key, since: date });
+            }
+        }
+    }
+    return [...cities.values()].sort((a, b) => a.since.localeCompare(b.since));
+}
+
 export function snapshot(data, month, companion) {
     const matches = value => companion === 'all' || value === companion;
     const throughMonth = v => v.date.slice(0, 7) <= month;

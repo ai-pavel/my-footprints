@@ -1,3 +1,4 @@
+import { makeView } from './projections.mjs';
 import { islandLayer } from './islands.js';
 import { cluster } from './model.mjs';
 import { decodeWorld } from './geography.mjs';
@@ -12,22 +13,104 @@ function geography(level) {
     return levels.get(level);
 }
 
-export function createMap({ showTooltip, hideTooltip, countryClick, cityClick }) {
+export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, getHome }) {
     const container = document.querySelector('#map-container');
     const svg = d3.select(container).append('svg').attr('width', '100%').attr('height', '100%');
-    const land = svg.append('g').attr('id', 'country-layer');
+    const shade = svg.append('defs').append('radialGradient').attr('id', 'sphere-light')
+        .attr('cx', '39%').attr('cy', '32%').attr('r', '69%');
+    shade.append('stop').attr('stop-color', '#fff').attr('stop-opacity', .12);
+    shade.append('stop').attr('offset', '.65').attr('stop-color', '#092644').attr('stop-opacity', 0);
+    shade.append('stop').attr('offset', '1').attr('stop-color', '#092644').attr('stop-opacity', .36);
+    const world = svg.append('g');
+    const oceans = world.append('g').attr('class', 'oceans');
+    const land = world.append('g').attr('id', 'country-layer');
+    const overlay = world.append('g').attr('pointer-events', 'none');
     const drawIslands = islandLayer(svg, countryClick, showTooltip, hideTooltip);
     const dots = svg.append('g').attr('id', 'dot-layer');
     const aviation = svg.append('g').attr('id', 'aviation-layer');
     const radius = d3.scaleSqrt().domain([1, 10]).range([4, 9]).clamp(true);
-    let width, height, projection, state, transform = d3.zoomIdentity;
+    let width, height, view, state, transform = d3.zoomIdentity;
     let requested, frame, projected, paths = new Map();
+    let rotation, dirty, previous, verticalSign, coarse, moving;
+    let inertia, lastMove, velocity;
+    function turn(dx,dy) {
+        rotation[0] = (rotation[0] + dx) % 360;
+        rotation[1] = Math.max(-89.9, Math.min(89.9, rotation[1] - dy));
+        dirty = true;
+        if (!frame) frame = requestAnimationFrame(renderView);
+    }
+    function stopRotation() {
+        cancelAnimationFrame(inertia);
+        if (moving) turn(0,0);
+        moving = false;
+    }
+    function coast() {
+        const [vx,vy] = velocity;
+        const start = performance.now();
+        let previousTime = start;
+        function tick(time) {
+            const decay = Math.exp(-(time-start)/140);
+            const dt = Math.max(0, time-previousTime);
+            previousTime = time;
+            turn(vx * decay * dt, vy * decay * dt);
+            if (decay > .04) inertia = requestAnimationFrame(tick);
+            else moving = false;
+        }
+        inertia = requestAnimationFrame(tick);
+    }
+
+    const grid = d3.geoGraticule().step([30,30])();
     const zoom = d3.zoom().scaleExtent([1, 15])
+        .on('start', event => {
+            stopRotation();
+            velocity = null;
+            lastMove = performance.now();
+            previous = event.transform;
+            verticalSign = 1;
+            if (view.type === 'dual' && event.sourceEvent) {
+                const pointer = d3.pointer(event.sourceEvent.touches?.[0] || event.sourceEvent, svg.node());
+                const [x,y] = transform.invert(pointer);
+                const [first,second] = view.circles;
+                const distance = c => Math.hypot(x-c.x, y-c.y);
+                if (distance(second) < distance(first)) verticalSign = -1;
+            }
+        })
         .on('zoom', event => {
-            transform = event.transform;
+            const source = event.sourceEvent;
+            const drag = source?.type === 'mousemove' ||
+                (source?.type === 'touchmove' && source.touches.length === 1);
+            if (view.globe && drag && !source.shiftKey) {
+                const degrees = 180 / (Math.PI * view.radius * transform.k);
+                const dx = (event.transform.x - previous.x) * degrees;
+                const dy = (event.transform.y - previous.y) * degrees * verticalSign;
+                const now = performance.now();
+                const dt = Math.max(10, now - lastMove);
+                lastMove = now;
+                velocity = [dx/dt,dy/dt];
+                moving = true;
+                turn(dx,dy);
+            } else {
+                transform = event.transform;
+            }
+            previous = event.transform;
             hideTooltip();
             if (!frame) frame = requestAnimationFrame(renderView);
-        }).on('end', detail);
+        }).on('end', event => {
+            // Rotation consumes drag deltas without translating the SVG.
+            if (event.transform !== transform) {
+                const spin = velocity && performance.now() - lastMove < 80 &&
+                    Math.hypot(...velocity) > .025 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const speed = velocity;
+                svg.call(zoom.transform, transform);
+                if (spin) {
+                    moving = true;
+                    velocity = speed;
+                    coast();
+                }
+                return;
+            }
+            detail();
+        });
     svg.call(zoom);
 
     function paint() {
@@ -37,6 +120,20 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick })
         });
     }
 
+    function drawLand(features, level) {
+        if (!paths.has(level)) {
+            paths.set(level, features.map(f => ({ ...f, path: view.path(f) })));
+        }
+        land.attr('data-detail', level).selectAll('path').data(paths.get(level)).join(enter =>
+            enter.append('path')
+                .on('mouseover', (e, d) => showTooltip(e, d.properties.name))
+                .on('mouseout', hideTooltip)
+                .on('click', (e, d) => countryClick(e, d.code)))
+            .attr('d', d => d.path);
+        paint();
+    }
+
+    let currentFeatures;
     async function detail() {
         const level = transform.k >= 6 ? 10 : transform.k >= 2 ? 50 : 110;
         if (requested === level) return;
@@ -44,16 +141,9 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick })
         try {
             const features = await geography(level);
             if (requested !== level) return;
-            if (!paths.has(level)) {
-                const path = d3.geoPath(projection);
-                paths.set(level, features.map(f => ({ ...f, path: path(f) })));
-            }
-            land.attr('data-detail', level).selectAll('path').data(paths.get(level)).join('path')
-                .attr('d', d => d.path)
-                .on('mouseover', (e, d) => showTooltip(e, d.properties.name))
-                .on('mouseout', hideTooltip)
-                .on('click', (e, d) => countryClick(e, d.code));
-            paint();
+            if (level === 110) coarse = features;
+            currentFeatures = {features, level};
+            drawLand(features, level);
             document.querySelector('#map-error').hidden = true;
         } catch (error) {
             if (requested !== level) return;
@@ -76,7 +166,17 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick })
     const labelWidths = new Map();
     function renderView() {
         frame = null;
-        land.attr('transform', transform);
+        world.attr('transform', transform);
+        if (dirty) {
+            dirty = false;
+            view.rotate(rotation);
+            paths.clear();
+            // Use simplified coastlines while dragging and restore full detail at rest.
+            if (moving && coarse) drawLand(coarse, 110);
+            else if (currentFeatures) drawLand(currentFeatures.features, currentFeatures.level);
+            overlay.select('.graticule').attr('d', view.path(grid));
+            projectCities();
+        }
         const groups = cluster(projected.map(p => {
             const [x,y] = transform.apply(p.xy);
             return { ...p, x, y };
@@ -95,8 +195,10 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick })
         markers.select('circle').attr('r', d => d.members.length > 1 ? 12 : radius(d.city.visits.length));
         const occupied = groups.map(g => [g.x-12,g.y-12,g.x+12,g.y+12]);
         drawIslands(groups, width, height, transform.k, occupied);
-        aviation.selectAll('g').attr('transform', d => {
-            const [x,y] = transform.apply(projection(d.coordinates));
+        aviation.selectAll('g').attr('display', d => view.point(d.coordinates) ? null : 'none').attr('transform', d => {
+            const point = view.point(d.coordinates);
+            if (!point) return null;
+            const [x,y] = transform.apply(point);
             const halfWidth = d.types.length * 10 + 3;
             const left = x - halfWidth;
             const top = y - 34;
@@ -106,6 +208,7 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick })
             occupied.push([cx-halfWidth, top, cx+halfWidth, y-10]);
             return `translate(${cx},${y-22})`;
         });
+        if (view.type === 'home') placeDistances(occupied);
         markers.select('text').attr('x', 0).text(d => {
             if (d.members.length > 1) return d.members.length;
             if (transform.k < 4 || d.x < 0 || d.x > width || d.y < 0 || d.y > height) return '';
@@ -126,9 +229,14 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick })
         });
     }
 
+    function projectCities() {
+        projected = state.cities.map(city => ({ city, key: city.key, xy: view.point(city.coordinates) }))
+            .filter(p => p.xy);
+    }
+
     function update(next) {
         state = next;
-        projected = state.cities.map(city => ({ city, key: city.key, xy: projection(city.coordinates) }));
+        projectCities();
         paint();
         const visible = document.querySelector('#aviation-toggle').checked;
         const badges = aviation.selectAll('g').data(visible ? state.flights : [], d => d.city)
@@ -146,22 +254,71 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick })
         if (!frame) frame = requestAnimationFrame(renderView);
     }
 
+    function placeDistances(occupied) {
+        const {x,y,radius} = view.circles[0];
+        const [cx,cy] = transform.apply([x,y]);
+        overlay.selectAll('.range-label').attr('font-size', 11 / transform.k)
+            .each(function(km) {
+                const r = radius * km / (6371 * Math.PI);
+                for (const a of [0, -.8, .8, -1.57, 1.57, -2.4, 2.4, Math.PI]) {
+                    const dx = r * Math.sin(a), dy = r * Math.cos(a);
+                    const px = cx + dx * transform.k, py = cy + dy * transform.k;
+                    if (px < 34 || px > width-34 || py < 10 || py > height-10) continue;
+                    if (occupied.some(([l,t,r,b]) => px+34 > l && px-34 < r && py+9 > t && py-9 < b)) continue;
+                    occupied.push([px-34,py-9,px+34,py+9]);
+                    d3.select(this).attr('display',null).attr('x',dx).attr('y',dy);
+                    return;
+                }
+                this.setAttribute('display','none');
+            });
+    }
+
+    function drawFrame() {
+        oceans.selectAll('circle').data(view.circles).join('circle')
+            .attr('cx', c => c.x).attr('cy', c => c.y).attr('r', c => c.radius);
+        overlay.selectAll('*').remove();
+        if (view.globe) {
+            overlay.append('path').attr('class','graticule').attr('d', view.path(grid));
+            overlay.selectAll('circle').data(view.circles).join('circle')
+                .attr('cx', c => c.x).attr('cy', c => c.y).attr('r', c => c.radius)
+                .attr('fill','url(#sphere-light)');
+        }
+        if (view.type === 'home') {
+            const { x, y, radius } = view.circles[0];
+            const ranges = overlay.selectAll('g').data([1000,3000,5000,10000,15000]).join('g')
+                .attr('transform', `translate(${x},${y})`);
+            const distance = km => radius * km / (6371 * Math.PI);
+            ranges.append('circle').attr('class', 'range-ring').attr('r', distance);
+            ranges.append('text').attr('class', 'range-label').attr('text-anchor','middle')
+                .attr('y', distance).attr('dy', '.32em').text(km => km.toLocaleString('en-GB') + ' km');
+            overlay.append('circle').attr('class','origin').attr('cx',x).attr('cy',y).attr('r',4);
+        }
+    }
+
     function layout(reset = false) {
         const w = container.clientWidth, h = container.clientHeight;
         if (!reset && w === width && h === height) return;
-        const center = !reset && projection && projection.invert(transform.invert([width/2,height/2]));
-        zoom.translateExtent([[-100, -100], [w + 100, h + 100]]);
+        stopRotation();
+        svg.interrupt();
+        const center = !reset && view && transform.k > 1 &&
+            view.invert(transform.invert([width/2,height/2]));
         width = w;
         height = h;
         const type = document.querySelector('#projection-select').value;
-        if (type === 'mercator') projection = d3.geoMercator().scale(w/6.5).translate([w/2,h/1.5]);
-        else if (type === 'flat') projection = d3.geoAzimuthalEquidistant()
-            .rotate([0,-90]).scale(Math.min(w,h)/6.5).translate([w/2,h/2]);
-        else projection = d3.geoNaturalEarth1().scale(w/5.5).translate([w/2,h/2]);
+        if (reset) rotation = type === 'dual' ? [120,0] : [-25,-27];
+        view = makeView(d3, type, w, h, rotation, getHome());
+        dirty = false;
+        const margin = view.globe ? Math.max(w,h)*4 : 100;
+        zoom.translateExtent([[-margin, -margin], [w + margin, h + margin]]);
+        document.querySelector('#home-row').hidden = type !== 'home';
+        const tip = document.querySelector('#projection-tip');
+        tip.hidden = !view.globe;
+        tip.textContent = view.globe ? 'Drag to rotate · Shift + drag to pan' : '';
+        drawFrame();
         paths.clear();
         requested = null;
-        const [x,y] = center ? projection(center) : [w/2,h/2];
-        svg.interrupt().call(zoom.transform, d3.zoomIdentity.translate(w/2,h/2)
+        const [x,y] = (center && view.point(center)) || [w/2,h/2];
+        svg.call(zoom.transform, d3.zoomIdentity.translate(w/2,h/2)
             .scale(reset ? 1 : transform.k).translate(-x,-y));
         if (state) update(state);
     }

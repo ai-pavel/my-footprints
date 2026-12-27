@@ -1,7 +1,8 @@
+import { makeView } from "../src/projections.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { snapshot, cluster } from '../src/model.mjs';
+import { snapshot, cluster, residenceCities } from '../src/model.mjs';
 import { decodeWorld } from '../src/geography.mjs';
 
 const require = createRequire(import.meta.url);
@@ -49,3 +50,48 @@ for (const level of [110,50,10]) {
         }
     });
 }
+
+test('globe clips markers and geography together across rotations', () => {
+    const view = makeView(d3, 'globe', 1200, 800, [0,0]);
+    const point = {type:'Point', coordinates:[170,0]};
+    assert.equal(view.point(point.coordinates), null);
+    assert.equal(view.path(point), null);
+    view.rotate([-170,0]);
+    assert.ok(view.path(point));
+    assert.ok(view.point(point.coordinates));
+    assert.equal(view.point([0,0]), null);
+});
+
+test('dual hemispheres cover all cities, including after rotation and in portrait', () => {
+    for (const [width,height] of [[1300,800],[390,844]]) {
+        const view = makeView(d3, 'dual', width, height, [120,0]);
+        for (const rotation of [[120,0],[38,43],[-170,-80]]) {
+            view.rotate(rotation);
+            for (const {coordinates} of data.travels) {
+                const xy = view.point(coordinates);
+                assert.ok(d3.geoDistance(view.invert(xy),coordinates) < 1e-6);
+                assert.ok(xy[0] >= 0 && xy[0] <= width && xy[1] >= 0 && xy[1] <= height);
+            }
+        }
+    }
+});
+
+test('home rings represent great-circle distances from the selected city', () => {
+    const tomsk = data.travels.find(t => t.city === 'Tomsk').coordinates;
+    const view = makeView(d3, 'home', 1300, 800, [0,0], tomsk);
+    const { x, y, radius } = view.circles[0];
+    assert.ok(Math.hypot(view.point(tomsk)[0] - x, view.point(tomsk)[1] - y) < 1e-6);
+    for (const {coordinates} of data.travels) {
+        const [px,py] = view.point(coordinates);
+        const distance = Math.hypot(px-x,py-y) * Math.PI / radius;
+        assert.ok(Math.abs(distance - d3.geoDistance(tomsk,coordinates)) < 1e-6);
+    }
+});
+
+test('home choices are unique and ordered by first residence, ignoring earlier trips', () => {
+    const moscow = data.travels.find(t => t.city === 'Moscow' && t.type === 'residence');
+    const later = { ...moscow, visits: [{ date: '2025-01-01' }] };
+    const cities = residenceCities([...data.travels, later]);
+    assert.deepEqual(cities.map(c => c.city),
+        ['Tomsk', 'Daejeon', 'Kiev', 'Malaga', 'Limassol', 'Moscow', 'London']);
+});
