@@ -1,4 +1,10 @@
 {
+    "transit_hubs": [
+        { "country_code": "DEU", "country_name": "Germany", "city": "Frankfurt", "coordinates": [8.6821, 50.1109] }
+    ],
+    "transit_rules": [
+        { "cities": ["RUS/Tomsk", "RUS/Novosibirsk"], "except": ["KOR/Daejeon"], "via": ["RUS/Moscow"] }
+    ],
     "travels": [
         { "country_code": "FRA", "country_name": "France", "city": "Paris", "continent": "Europe", "coordinates": [2.3522, 48.8566], "type": "trip", "companion": "family", "visits": [{ "date": "2026-10-05", "end_date": "2026-10-11" }] },
         { "country_code": "TUR", "country_name": "Turkey", "city": "Antalya", "continent": "Asia", "coordinates": [30.7133, 36.8969], "type": "trip", "companion": "family", "visits": [{ "date": "2026-07-27", "end_date": "2026-07-30" }, { "date": "2026-06-09", "end_date": "2026-06-17" }] },
@@ -7,7 +13,7 @@
         { "country_code": "HKG", "country_name": "Hong Kong", "city": "Hong Kong", "continent": "Asia", "coordinates": [114.1694, 22.3193], "type": "trip", "companion": "solo", "visits": [{ "date": "2025-02-17", "end_date": "2025-02-21" }] },
         { "country_code": "MAC", "country_name": "Macao", "city": "Macao", "continent": "Asia", "coordinates": [113.5439, 22.1987], "type": "trip", "companion": "solo", "visits": [{ "date": "2025-02-18" }] },
         { "country_code": "QAT", "country_name": "Qatar", "city": "Doha", "continent": "Asia", "coordinates": [51.5310, 25.2854], "type": "trip", "companion": "family", "visits": [{ "date": "2025-12-16", "end_date": "2025-12-26" }] },
-        { "country_code": "ARG", "country_name": "Argentina", "city": "Buenos Aires", "continent": "South America", "coordinates": [-58.3816, -34.6037], "type": "trip", "companion": "solo", "visits": [{ "date": "2025-11-02", "end_date": "2025-11-07" }] },
+        { "country_code": "ARG", "country_name": "Argentina", "city": "Buenos Aires", "continent": "South America", "coordinates": [-58.3816, -34.6037], "type": "trip", "companion": "solo", "visits": [{ "date": "2025-11-02", "end_date": "2025-11-07", "via": ["DEU/Frankfurt"] }] },
         { "country_code": "SRB", "country_name": "Serbia", "city": "Belgrade", "continent": "Europe", "coordinates": [20.4489, 44.7866], "type": "trip", "companion": "solo", "visits": [{ "date": "2026-07-05", "end_date": "2026-07-10" }, { "date": "2025-07-15", "end_date": "2025-07-23" }, { "date": "2024-07-09", "end_date": "2024-07-12" }] },
         { "country_code": "TUR", "country_name": "Turkey", "city": "Kemer", "continent": "Asia", "coordinates": [30.5602, 36.5993], "type": "trip", "companion": "family", "visits": [{ "date": "2025-05-29", "end_date": "2025-06-09" }] },
         { "country_code": "QAT", "country_name": "Qatar", "city": "Doha", "continent": "Asia", "coordinates": [51.5310, 25.2954], "type": "layover", "companion": "partner", "visits": [{ "date": "2024-03-27", "end_date": "2024-03-29" }] },
@@ -22,7 +28,7 @@
         { "country_code": "EGY", "country_name": "Egypt", "city": "Sharm El Sheikh", "continent": "Africa", "coordinates": [34.3296, 27.9158], "type": "trip", "companion": "partner", "visits": [{ "date": "2023-03-18", "end_date": "2023-03-22" }] },
         { "country_code": "ARE", "country_name": "UAE", "city": "Abu Dhabi", "continent": "Asia", "coordinates": [54.3773, 24.4539], "type": "layover", "companion": "partner", "visits": [{ "date": "2022-01-10" }, { "date": "2022-01-18" }] },
         { "country_code": "ARE", "country_name": "UAE", "city": "Dubai", "continent": "Asia", "coordinates": [55.2708, 25.2048], "type": "trip", "companion": "partner", "visits": [{ "date": "2022-03-18", "end_date": "2022-03-30" }, { "date": "2019-08-26", "end_date": "2019-09-02" }, { "date": "2018-12-03", "flight_from": "BHR/Manama", "return_via": ["ARE/Dubai", "BHR/Manama"], "end_date": "2018-12-12" }] },
-        { "country_code": "MUS", "country_name": "Mauritius", "city": "Mauritius", "continent": "Africa", "coordinates": [57.5522, -20.3484], "type": "trip", "companion": "partner", "visits": [{ "date": "2022-12-15", "end_date": "2022-12-22" }] },
+        { "country_code": "MUS", "country_name": "Mauritius", "city": "Mauritius", "continent": "Africa", "coordinates": [57.5522, -20.3484], "type": "trip", "companion": "partner", "visits": [{ "date": "2022-12-15", "end_date": "2022-12-22", "via": ["ARE/Dubai"] }] },
         { "country_code": "MDV", "country_name": "Maldives", "city": "Dhaalu Atoll", "continent": "Asia", "coordinates": [72.9667, 2.9167], "type": "trip", "companion": "partner", "visits": [{ "date": "2022-01-11", "end_date": "2022-01-18" }] },
         { "country_code": "MAR", "country_name": "Morocco", "city": "Marrakesh", "continent": "Africa", "coordinates": [-7.9811, 31.6295], "type": "trip", "companion": "partner", "visits": [{ "date": "2022-11-21", "end_date": "2022-11-25" }] },
         { "country_code": "ITA", "country_name": "Italy", "city": "Florence", "continent": "Europe", "coordinates": [11.2558, 43.7696], "type": "trip", "companion": "partner", "visits": [{ "date": "2022-07-07" }] },
@@ -57,7 +63,7 @@
         { "country_code": "USA", "country_name": "USA", "city": "New York", "continent": "North America", "coordinates": [-74.0060, 40.7128], "type": "layover", "companion": "solo", "visits": [{ "date": "2017-06-13" }] },
         { "country_code": "USA", "country_name": "USA", "city": "Los Angeles", "continent": "North America", "coordinates": [-118.2437, 34.0522], "type": "layover", "companion": "solo", "visits": [{ "date": "2017-05-13", "flight_from": "RUS/Moscow" }] },
         { "country_code": "RUS", "country_name": "Russia", "city": "Moscow", "continent": "Europe", "coordinates": [37.6173, 55.7558], "type": "layover", "companion": "solo", "visits": [{ "date": "2017-05-13" }] },
-        { "country_code": "USA", "country_name": "USA", "city": "Seattle", "continent": "North America", "coordinates": [-122.3321, 47.6062], "type": "trip", "companion": "solo", "visits": [{ "date": "2017-05-14", "flight_from": "USA/Los Angeles", "return_via": ["RUS/Moscow"], "end_date": "2017-06-12" }, { "date": "2016-06-21", "end_date": "2016-07-18" }] },
+        { "country_code": "USA", "country_name": "USA", "city": "Seattle", "continent": "North America", "coordinates": [-122.3321, 47.6062], "type": "trip", "companion": "solo", "visits": [{ "date": "2017-05-14", "flight_from": "USA/Los Angeles", "return_via": ["RUS/Moscow"], "end_date": "2017-06-12" }, { "date": "2016-06-21", "depart_from": ["RUS/Moscow", "USA/Los Angeles"], "return_via": ["USA/New York", "RUS/Moscow"], "end_date": "2016-07-18" }] },
         { "country_code": "FIN", "country_name": "Finland", "city": "Helsinki", "continent": "Europe", "coordinates": [24.9384, 60.1699], "type": "trip", "companion": "solo", "visits": [{ "date": "2017-07-13", "end_date": "2017-07-17" }] },
         { "country_code": "RUS", "country_name": "Russia", "city": "Saint Petersburg", "continent": "Europe", "coordinates": [30.3351, 59.9343], "type": "trip", "companion": "solo", "visits": [{ "date": "2017-04-19", "end_date": "2017-04-25" }] },
         { "country_code": "RUS", "country_name": "Russia", "city": "Novosibirsk", "continent": "Europe", "coordinates": [82.9346, 55.0084], "type": "trip", "companion": "solo", "visits": [{ "date": "2016-03-26", "end_date": "2016-03-27", "approximate": true }] },

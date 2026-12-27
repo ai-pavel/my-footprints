@@ -486,7 +486,7 @@ d3.json("data/data.json").then((data) => {
             if (playInterval) togglePlay();
             closeSidebar();
             document.querySelector('#stats-overlay').classList.remove('visible');
-            return storyStops(state.events);
+            return storyStops(state.events, data);
         },
         showEvent(events) {
             // Keep later stops in the same month out of the current scene.

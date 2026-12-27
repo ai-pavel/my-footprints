@@ -172,9 +172,59 @@ test('routes and story share the early Tomsk returns without extra recorded visi
     assert.equal(paris.fromCity, 'London');
 });
 
+test('every route and story leg starts at the preceding stop or a hidden move', () => {
+    const moves = journey(data.travels).filter(e => e.location.type === 'residence');
+    for (const companion of new Set(['all', ...data.travels.map(t => t.companion)])) {
+        const routes = routeJourney(data.travels, companion);
+        for (const [mode, events] of [['Routes', routes], ['Story', storyStops(routes, data)]]) {
+            for (const [i, event] of events.entries()) {
+                const previous = events[i-1];
+                const hiddenMove = companion !== 'all' && moves.findLast(move =>
+                    move.location.companion !== companion && move.date <= event.date &&
+                    (!previous || move.date > previous.date));
+                const origin = hiddenMove || previous;
+                const label = mode + ' ' + companion + ' ' + event.date + ' → ' + event.city;
+                if (!origin || String(origin.coordinates) === String(event.coordinates)) {
+                    assert.equal(event.from, undefined, label);
+                    continue;
+                }
+                assert.equal(event.fromCity, origin.city, label);
+                assert.deepEqual(event.from, origin.coordinates, label);
+            }
+        }
+    }
+});
+
+test('visit waypoints override rules and reverse on return without affecting other visits', () => {
+    const city = (name, x) => ({
+        country_code: 'AAA', city: name, coordinates: [x, 0]
+    });
+    const sample = {
+        travels: [
+            { ...city('Base', 0), type: 'residence', visits: [{ date: '2000-01-01' }] },
+            { ...city('Away', 4), type: 'trip', visits: [
+                { date: '2000-02-01', via: ['AAA/First', 'AAA/Second'] },
+                { date: '2000-03-01' },
+                { date: '2000-04-01', via: [] }
+            ] }
+        ],
+        transit_hubs: [city('First', 1), city('Second', 2), city('Hub', 3)],
+        transit_rules: [{ cities: ['AAA/Base'], via: ['AAA/Hub'] }]
+    };
+    const routes = routeJourney(sample.travels);
+    const stops = storyStops(routes, sample);
+    assert.deepEqual(stops.map(e => e.city), [
+        'Base', 'First', 'Second', 'Away', 'Second', 'First', 'Base',
+        'Hub', 'Away', 'Hub', 'Base', 'Away', 'Base'
+    ]);
+    assert.deepEqual(storyStops(stops, sample), stops);
+    assert.deepEqual(routes.map(e => e.city), ['Base','Away','Base','Away','Base','Away','Base']);
+    assert.throws(() => storyStops(routes, { ...sample, transit_hubs: [] }), /AAA\/First/);
+});
+
 test('story connections keep Daejeon direct and route both ways via Moscow', () => {
     const routes = routeJourney(data.travels);
-    const stops = storyStops(routes);
+    const stops = storyStops(routes, data);
     assert.deepEqual(stops.slice(0,7).map(e => e.city),
         ['Tomsk','Daejeon','Tomsk','Moscow','Kiev','Moscow','Tomsk']);
     for (const [i,s] of stops.entries()) {
@@ -183,7 +233,7 @@ test('story connections keep Daejeon direct and route both ways via Moscow', () 
         if (stops[i+1]?.fromCity === s.city) assert.ok(['Moscow','Daejeon'].includes(stops[i+1].city));
     }
     assert.deepEqual(stops.filter(s=>!s.transit).map(s=>s.city),routes.filter(s=>!s.transit).map(s=>s.city));
-    assert.equal(storyStops(stops).length,stops.length);
+    assert.equal(storyStops(stops, data).length,stops.length);
 });
 
 test('story-only transfers preserve the return to base, filter and original route', () => {
@@ -191,7 +241,7 @@ test('story-only transfers preserve the return to base, filter and original rout
         const routes = routeJourney(data.travels, companion);
         const i = routes.findIndex(s=>s.city===city);
         const pair = routes.slice(i,i+2);
-        const stops = storyStops(pair);
+        const stops = storyStops(pair, data);
         assert.deepEqual(stops.map(e=>e.city),[hub,city,hub,'London']);
         assert.deepEqual(stops.map(e=>e.fromCity),['London',hub,city,hub]);
         assert.ok(stops[0].transit && stops[2].transit && stops[3].returning);
@@ -208,7 +258,7 @@ test('Vilnius flights follow confirmed directions even when dates coincide', () 
     ];
     for (const companion of ['all', 'solo']) {
         const routes = routeJourney(data.travels, companion, '2014-05');
-        for (const events of [routes, storyStops(routes)]) {
+        for (const events of [routes, storyStops(routes, data)]) {
             for (const [date, origin, destination] of flights) {
                 const i = events.findIndex(e => e.date === date && e.city === destination);
                 assert.ok(i > 0, destination);
@@ -224,6 +274,7 @@ test('Vilnius flights follow confirmed directions even when dates coincide', () 
 
 test('confirmed itineraries remain continuous in Routes and Story Mode', () => {
     const trips = [
+        ['solo', '2016-06-21', '2016-07-18', ['Moscow','Los Angeles','Seattle','New York','Moscow','Malaga']],
         ['solo', '2017-05-13', '2017-06-15', ['Moscow','Los Angeles','Seattle','New York','Moscow','Malaga']],
         ['partner', '2018-04-19', '2018-04-26', ['Limassol','Paris','Limassol']],
         ['partner', '2018-12-03', '2018-12-12', ['Manama','Dubai','Abu Dhabi','Dubai','Manama','Limassol']],
@@ -232,7 +283,7 @@ test('confirmed itineraries remain continuous in Routes and Story Mode', () => {
     for (const [companion,start,end,expected] of trips) {
         for (const filter of ['all',companion]) {
             const route = routeJourney(data.travels, filter);
-            for (const events of [route, storyStops(route)]) {
+            for (const events of [route, storyStops(route, data)]) {
                 const stops = events.filter(e => e.date >= start && e.date <= end);
                 assert.deepEqual(stops.map(e => e.city),expected);
                 assert.equal(stops[0].fromCity,start >= '2018-12' ? 'Limassol' : 'Malaga');

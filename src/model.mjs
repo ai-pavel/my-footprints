@@ -87,11 +87,12 @@ export function journey(travels, companion = 'all') {
     return events;
 }
 
+const cityKey = loc => loc.country_code + '/' + loc.city;
+
 // Route and story stops are separate from recorded visits. A residence remains the base
 // until the next move, including when filtering by travel companion.
 export function routeJourney(travels, companion = 'all', month = '9999-12') {
     const visits = journey(travels);
-    const cityKey = loc => loc.country_code + '/' + loc.city;
     const locations = new Map(travels.map(loc => [cityKey(loc), loc]));
     // Temporary residences can explicitly restore a previous base at the end
     // of the stay without adding another residence to the visit statistics.
@@ -118,6 +119,8 @@ export function routeJourney(travels, companion = 'all', month = '9999-12') {
         if (origin && String(origin.coordinates) !== String(stop.coordinates)) {
             scene.from = origin.coordinates;
             scene.fromCity = origin.city;
+            scene.fromKey = cityKey(origin.location);
+            if (stop.returning && origin.via) scene.via = [...origin.via].reverse();
         }
         return scene;
     }
@@ -145,8 +148,9 @@ export function routeJourney(travels, companion = 'all', month = '9999-12') {
         const selected = stops.filter(visible);
         if (!selected.length) return;
         const first = selected[0];
-        const origin = first.depart_from && base
-            ? connect([first.depart_from], base, first, first.date, first.location.companion)
+        const outbound = first.depart_from;
+        const origin = outbound && base
+            ? connect(Array.isArray(outbound) ? outbound : [outbound], base, first, first.date, first.location.companion)
             : base;
         scenes.push(depart(first, origin));
         for (const stop of selected.slice(1)) {
@@ -188,35 +192,39 @@ export function routeJourney(travels, companion = 'all', month = '9999-12') {
     return scenes.filter(scene => scene.date.slice(0,7) <= month);
 }
 
-// These waypoints only split legs for playback. They are never recorded visits.
-const transitHubs = {
-    Moscow: { city: 'Moscow', country_code: 'RUS', country_name: 'Russia', coordinates: [37.6173, 55.7558] },
-    Dubai: { city: 'Dubai', country_code: 'ARE', country_name: 'UAE', coordinates: [55.2708, 25.2048] },
-    Frankfurt: { city: 'Frankfurt', country_code: 'DEU', country_name: 'Germany', coordinates: [8.6821, 50.1109] }
-};
+// Story waypoints split playback legs without changing visits or route distances.
+export function storyStops(events, { travels, transit_hubs = [], transit_rules = [] }) {
+    const locations = new Map([...travels, ...transit_hubs].map(loc => [cityKey(loc), loc]));
+    function outbound(key, other) {
+        return transit_rules.find(rule =>
+            rule.cities.includes(key) && !rule.except?.includes(other)
+        )?.via ?? [];
+    }
 
-function hubFor(city, other) {
-    if ((city === 'Tomsk' || city === 'Novosibirsk') && other !== 'Daejeon') return transitHubs.Moscow;
-    if (city === 'Mauritius') return transitHubs.Dubai;
-    if (city === 'Buenos Aires') return transitHubs.Frankfurt;
-}
-
-export function storyStops(events) {
     return events.flatMap(event => {
         if (!event.from) return [event];
-        const hubs = [hubFor(event.fromCity, event.city), hubFor(event.city, event.fromCity)];
-        const via = [];
-        let { from, fromCity } = event;
-        for (const hub of hubs) {
-            if (!hub || hub.city === fromCity || hub.city === event.city) continue;
-            via.push({
+        const destination = cityKey(event.location);
+        const keys = event.via ?? [
+            ...outbound(event.fromKey, destination),
+            ...[...outbound(destination, event.fromKey)].reverse()
+        ];
+        if (!keys.length) return [event];
+
+        const stops = [];
+        let { from, fromCity, fromKey } = event;
+        for (const key of keys) {
+            if (key === fromKey || key === destination) continue;
+            const hub = locations.get(key);
+            if (!hub) throw new Error('Unknown transit hub: ' + key);
+            stops.push({
                 transit: true, location: hub, city: hub.city, coordinates: hub.coordinates,
-                from, fromCity, onward: event.city, date: event.date,
-                companion: event.companion ?? event.location.companion
+                from, fromCity, fromKey, onward: event.city, date: event.date,
+                companion: event.companion ?? event.location.companion, via: []
             });
             from = hub.coordinates;
             fromCity = hub.city;
+            fromKey = key;
         }
-        return [...via, { ...event, from, fromCity }];
+        return [...stops, { ...event, from, fromCity, fromKey, via: [] }];
     });
 }

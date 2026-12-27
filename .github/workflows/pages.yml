@@ -23,6 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check routes and map
+        run: node --test tests/map.test.mjs
+
       - name: Assemble site
         run: |
           mkdir -p _site/assets
