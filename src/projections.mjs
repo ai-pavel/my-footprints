@@ -24,7 +24,9 @@ export function makeView(d3, type, w, h, rotation, home) {
         projections = [d3.geoAzimuthalEquidistant().rotate([-home[0], -home[1]])
             .scale(radius / Math.PI).translate([w/2,h/2-24])];
     } else if (type === 'mercator') {
-        projections = [d3.geoMercator().scale(w/6.5).translate([w/2,h/1.5])];
+        // Put the seam between the Diomede Islands, east of Chukotka.
+        projections = [d3.geoMercator().rotate([-11.04,0])
+            .scale(Math.min(w/6.5, h/3.1)).translate([w/2,h/1.5])];
     } else if (type === 'flat') {
         projections = [d3.geoAzimuthalEquidistant().rotate([0,-90]).scale(Math.min(w,h)/6.5).translate(center)];
     } else {
@@ -42,6 +44,19 @@ export function makeView(d3, type, w, h, rotation, home) {
     function path(feature) {
         return generators.map(generate => generate(feature)).join('') || null;
     }
+    function gridPath(grid) {
+        if (type !== 'home') return path(grid);
+        // Local bearings radiate from the selected city. The existing distance
+        // rings supply the concentric circles, so avoid a second set of rings.
+        const {x, y, radius} = circles[0];
+        const rays = d3.path();
+        for (let degrees = 0; degrees < 360; degrees += 30) {
+            const angle = degrees * Math.PI / 180;
+            rays.moveTo(x, y);
+            rays.lineTo(x + radius * Math.sin(angle), y - radius * Math.cos(angle));
+        }
+        return rays.toString();
+    }
     function point(coords) {
         // Direct D3 point projection bypasses spherical clipping.
         if (globe && d3.geoDistance(coords, [-rotation[0], -rotation[1]]) > Math.PI/2) {
@@ -56,5 +71,5 @@ export function makeView(d3, type, w, h, rotation, home) {
         });
         return (p || projections[0]).invert(xy);
     }
-    return { type, globe, circles, radius, path, point, invert, rotate };
+    return { type, globe, circles, radius, path, gridPath, point, invert, rotate };
 }

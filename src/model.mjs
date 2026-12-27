@@ -64,3 +64,159 @@ export function cluster(points) {
     }
     return groups;
 }
+
+// Record order is not a flight log. Do not infer legs across ambiguous dates,
+// repeated cities or visits omitted by the companion filter.
+export function journey(travels, companion = 'all') {
+    const visits = travels.flatMap(t => t.visits.map(v => ({
+        ...v, location: t, coordinates: t.coordinates, city: t.city
+    }))).sort((a,b) => a.date.localeCompare(b.date));
+    const matches = v => companion === 'all' || v.location.companion === companion;
+    const events = [];
+    visits.forEach((v,i) => {
+        if (!matches(v)) return;
+        const prev = visits[i-1];
+        if (prev && matches(prev) && prev.date !== visits[i-2]?.date &&
+            prev.date !== v.date && v.date !== visits[i+1]?.date &&
+            String(prev.coordinates) !== String(v.coordinates)) {
+            v.from = prev.coordinates;
+            v.fromCity = prev.city;
+        }
+        events.push(v);
+    });
+    return events;
+}
+
+// Route and story stops are separate from recorded visits. A residence remains the base
+// until the next move, including when filtering by travel companion.
+export function routeJourney(travels, companion = 'all', month = '9999-12') {
+    const visits = journey(travels);
+    const cityKey = loc => loc.country_code + '/' + loc.city;
+    const locations = new Map(travels.map(loc => [cityKey(loc), loc]));
+    // Temporary residences can explicitly restore a previous base at the end
+    // of the stay without adding another residence to the visit statistics.
+    for (const stay of visits.filter(v => v.location.type === 'residence' && v.return_to)) {
+        const location = locations.get(stay.return_to);
+        if (!location || !stay.end_date || stay.end_date === 'Present') continue;
+        visits.push({
+            location, city: location.city, coordinates: location.coordinates,
+            date: stay.end_date, returning: true, approximate: true, companion: stay.location.companion
+        });
+    }
+    // On a shared date, place confirmed arrivals after their departure stop
+    // and before a move to a new residence.
+    const dayOrder = v => v.location.type === 'residence' ? 2 : v.flight_from ? 1 : 0;
+    visits.sort((a,b) => a.date.localeCompare(b.date) || dayOrder(a) - dayOrder(b));
+    const scenes = [];
+    const visible = v => companion === 'all' || (v.companion ?? v.location.companion) === companion;
+    let base, trip;
+
+    function depart(stop, origin) {
+        const scene = { ...stop };
+        delete scene.from;
+        delete scene.fromCity;
+        if (origin && String(origin.coordinates) !== String(stop.coordinates)) {
+            scene.from = origin.coordinates;
+            scene.fromCity = origin.city;
+        }
+        return scene;
+    }
+
+    // A route can pass through a city again without creating a second recorded visit.
+    function connect(keys, origin, destination, date, companion) {
+        let previous = origin;
+        for (const [i, key] of keys.entries()) {
+            const location = locations.get(key);
+            if (!location || key === cityKey(previous.location)) continue;
+            const next = locations.get(keys[i+1]) || destination.location;
+            previous = depart({
+                city: location.city, coordinates: location.coordinates, location, date,
+                transit: true, companion, onward: next.city
+            }, previous);
+            scenes.push(previous);
+        }
+        return previous;
+    }
+
+    function finish(move) {
+        if (!trip) return;
+        const { stops, end } = trip;
+        trip = null;
+        const selected = stops.filter(visible);
+        if (!selected.length) return;
+        const first = selected[0];
+        const origin = first.depart_from && base
+            ? connect([first.depart_from], base, first, first.date, first.location.companion)
+            : base;
+        scenes.push(depart(first, origin));
+        for (const stop of selected.slice(1)) {
+            const previous = scenes.at(-1);
+            const source = stop.flight_from || stop.route_from;
+            const linked = source ? source === cityKey(previous.location) : stop.fromCity === previous.city;
+            scenes.push(depart(stop, linked ? previous : null));
+        }
+        const last = selected.at(-1);
+        if (move?.date === end) return last;
+        if (!base || !selected.some(s => s.location.type === 'trip')) return;
+        const via = selected.flatMap(s => s.return_via || []);
+        const departure = connect(via, last, base, end, last.location.companion);
+        const back = depart({
+            city: base.city, coordinates: base.coordinates, location: base.location,
+            date: end, returning: true, approximate: true, companion: last.location.companion
+        }, departure);
+        if (back.from) scenes.push(back);
+    }
+
+    for (const visit of visits) {
+        if (visit.location.type === 'residence') {
+            const arrival = finish(visit);
+            if (visible(visit)) scenes.push(depart(visit, arrival || base));
+            base = visit;
+            continue;
+        }
+        // Merge overlapping stays and next-day transfers into a single outing.
+        if (trip && visit.date > trip.end) {
+            const transfer = visit.location.type === 'layover' || trip.stops.at(-1).location.type === 'layover';
+            if (!transfer || Date.parse(visit.date) - Date.parse(trip.end) > 86400000) finish();
+        }
+        trip ??= { stops: [], end: visit.date };
+        trip.stops.push(visit);
+        const end = visit.end_date || visit.date;
+        if (end > trip.end) trip.end = end;
+    }
+    finish();
+    return scenes.filter(scene => scene.date.slice(0,7) <= month);
+}
+
+// These waypoints only split legs for playback. They are never recorded visits.
+const transitHubs = {
+    Moscow: { city: 'Moscow', country_code: 'RUS', country_name: 'Russia', coordinates: [37.6173, 55.7558] },
+    Dubai: { city: 'Dubai', country_code: 'ARE', country_name: 'UAE', coordinates: [55.2708, 25.2048] },
+    Frankfurt: { city: 'Frankfurt', country_code: 'DEU', country_name: 'Germany', coordinates: [8.6821, 50.1109] }
+};
+
+function hubFor(city, other) {
+    if ((city === 'Tomsk' || city === 'Novosibirsk') && other !== 'Daejeon') return transitHubs.Moscow;
+    if (city === 'Mauritius') return transitHubs.Dubai;
+    if (city === 'Buenos Aires') return transitHubs.Frankfurt;
+}
+
+export function storyStops(events) {
+    return events.flatMap(event => {
+        if (!event.from) return [event];
+        const hubs = [hubFor(event.fromCity, event.city), hubFor(event.city, event.fromCity)];
+        const via = [];
+        let { from, fromCity } = event;
+        for (const hub of hubs) {
+            if (!hub || hub.city === fromCity || hub.city === event.city) continue;
+            via.push({
+                transit: true, location: hub, city: hub.city, coordinates: hub.coordinates,
+                from, fromCity, onward: event.city, date: event.date,
+                companion: event.companion ?? event.location.companion
+            });
+            from = hub.coordinates;
+            fromCity = hub.city;
+        }
+        return [...via, { ...event, from, fromCity }];
+    });
+}

@@ -1,6 +1,6 @@
 import { makeView, initialRotation } from './projections.mjs';
 
-function preview(button, features, home) {
+function preview(button, features, home, grid) {
     const type = button.value;
     const view = makeView(d3, type, 960, 600, initialRotation(type), home);
     const svg = d3.select(button).insert('svg', ':first-child')
@@ -13,7 +13,7 @@ function preview(button, features, home) {
     } else {
         svg.append('path').attr('class', 'mini-ocean').attr('d', view.path({type:'Sphere'}));
     }
-    svg.append('path').attr('class','mini-grid').attr('d',view.path(d3.geoGraticule().step([30,30])()));
+    svg.append('path').attr('class','mini-grid').attr('d',view.gridPath(grid));
     svg.append('g').selectAll('path').data(features).join('path')
         .attr('d', view.path).attr('class', 'mini-land');
     for (const {x,y,radius} of circles) {
@@ -29,13 +29,14 @@ function preview(button, features, home) {
     }
 }
 
-export function setupGallery({ getHome, getCountries, loadFeatures, onChange }) {
+export function setupGallery({ grid, gridToggle, getHome, getCountries, loadFeatures, onChange }) {
     const dialog = document.querySelector('#projection-gallery');
     const trigger = document.querySelector('#projection-select');
     const cards = [...dialog.querySelectorAll('.projection-grid button')];
 
     function refresh() {
         if (!dialog.open) return;
+        d3.select(dialog).selectAll('.mini-grid').attr('display', gridToggle.checked ? null : 'none');
         const countries = getCountries();
         d3.select(dialog).selectAll('.mini-land')
             .attr('data-visit', f => countries.get(f.code) || null);
@@ -55,7 +56,7 @@ export function setupGallery({ getHome, getCountries, loadFeatures, onChange }) 
                 const key = card.value === 'home' ? getHome().join(',') : card.value;
                 if (card.dataset.preview === key) continue;
                 card.querySelector('svg')?.remove();
-                preview(card, features, getHome());
+                preview(card, features, getHome(), grid);
                 card.dataset.preview = key;
             }
             refresh();
@@ -71,6 +72,7 @@ export function setupGallery({ getHome, getCountries, loadFeatures, onChange }) 
             trigger.value = card.value;
             trigger.querySelector('span').textContent = card.textContent;
             trigger.querySelector('use').setAttribute('href', 'src/icons.svg#' + card.value);
+            trigger.dispatchEvent(new Event('change'));
             onChange();
         };
     }

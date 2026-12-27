@@ -1,4 +1,7 @@
-import { snapshot, mapCode, residenceCities } from './model.mjs';
+import { createStory } from './story.js';
+import { remember, restorePreferences, prefersDark } from './settings.js';
+import { formatKm, kilometres } from './routes.js';
+import { snapshot, mapCode, residenceCities, routeJourney, storyStops } from './model.mjs';
 import { createMap } from './map.js';
 
 d3.json("data/data.json").then((data) => {
@@ -12,12 +15,6 @@ d3.json("data/data.json").then((data) => {
         button.title = label;
     }
 
-    for (const select of document.querySelectorAll('.select-field select')) {
-        const refresh = () => select.parentElement.querySelector('use')
-            .setAttribute('href', 'src/icons.svg#' + select.value);
-        select.addEventListener('change', refresh);
-        refresh();
-    }
     const approximate = `<span title="Approximate" role="img" aria-label="Approximate">${icon('approximate')}</span>`;
     let state, timelineSteps, playInterval, statsDirty;
 
@@ -65,17 +62,9 @@ d3.json("data/data.json").then((data) => {
         // Always include "Now" so the slider can reach the end
         dateSet.add(currentYM);
 
-        data.travels.forEach(t => {
-            if (t.exclude_from_stats) return; // Skip Birth Place
-            t.visits.forEach(v => {
-                if (v.date) {
-                    // Extract YYYY-MM
-                    const ym = v.date.substring(0, 7);
-                    dateSet.add(ym);
-                }
-            });
-        });
-
+        for (const event of routeJourney(data.travels)) {
+            if (!event.location.exclude_from_stats || event.returning) dateSet.add(event.date.slice(0,7));
+        }
         data.flightData.forEach(f => f.types.forEach(v => dateSet.add(v.date.slice(0, 7))));
         // Convert to array and sort chronologically
         timelineSteps = Array.from(dateSet).sort();
@@ -105,7 +94,11 @@ d3.json("data/data.json").then((data) => {
         if (!ymStr) return;
         const [year, month] = ymStr.split('-').map(Number);
         updateTimelineLabel(new Date(year, month - 1, 1));
-        state = snapshot(data, ymStr, document.querySelector('#companion-filter').value);
+        const companion = document.querySelector('#companion-filter').value;
+        state = snapshot(data, ymStr, companion);
+        state.events = routeJourney(data.travels, companion, ymStr);
+        document.querySelector('#story-start').disabled = !state.events.length;
+        updateRouteInfo();
         closeSidebar();
         hideTooltip();
         map.update(state);
@@ -150,6 +143,21 @@ d3.json("data/data.json").then((data) => {
             }, 600); // Slower speed so jumps are visible (600ms)
         }
     }
+
+    function updateRouteInfo() {
+        const info = document.querySelector('#route-info');
+        info.hidden = !document.querySelector('#routes-toggle').checked;
+        const legs = state.events.filter(e => e.from);
+        const km = d3.sum(legs, kilometres);
+        info.textContent = legs.length
+            ? formatKm(km) + ' · Estimated distance including returns to base. Actual travel may differ.'
+            : 'No routes in this selection.';
+    }
+
+    document.querySelector('#routes-toggle').addEventListener('change', () => {
+        updateRouteInfo();
+        map.update(state);
+    });
 
     function toggleAviation() {
         map.update(state);
@@ -250,9 +258,10 @@ d3.json("data/data.json").then((data) => {
             dark ? 'Switch to light theme' : 'Switch to dark theme');
     }
 
-    applyTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
+    applyTheme(prefersDark());
     function toggleTheme() {
         applyTheme(document.body.dataset.theme !== 'dark');
+        remember('dark', document.body.dataset.theme === 'dark');
     }
 
     // --- STATS ---
@@ -459,10 +468,35 @@ d3.json("data/data.json").then((data) => {
     for (const city of cities) {
         homeCity.add(new Option(city.city + ', ' + city.country_name, city.key));
     }
+    restorePreferences();
+    for (const select of document.querySelectorAll('.select-field select')) {
+        const refresh = () => select.parentElement.querySelector('use')
+            .setAttribute('href', 'src/icons.svg#' + select.value);
+        select.addEventListener('change', refresh);
+        refresh();
+    }
     const map = createMap({ showTooltip, hideTooltip, countryClick, cityClick,
         getHome: () => cities[homeCity.selectedIndex].coordinates });
 
     initTimeline();
+
+    createStory({
+        map, setButton, getFlag, getCompanion,
+        getEvents() {
+            if (playInterval) togglePlay();
+            closeSidebar();
+            document.querySelector('#stats-overlay').classList.remove('visible');
+            return storyStops(state.events);
+        },
+        showEvent(events) {
+            // Keep later stops in the same month out of the current scene.
+            const travels = events.filter(e => !e.returning && !e.transit)
+                .map(e => ({ ...e.location, visits: [{ date: e.date }] }));
+            const visible = snapshot({ travels, flightData: [] }, events.at(-1).date.slice(0,7), 'all');
+            map.update({ ...visible, events });
+        },
+        restore() { map.update(state); }
+    });
 
     // Expose handlers referenced by inline onclick/oninput/onchange attributes in index.html
     window.toggleTheme = toggleTheme;
@@ -479,3 +513,18 @@ d3.json("data/data.json").then((data) => {
     document.querySelector('#map-error').hidden = false;
     document.querySelector('#current-date-label').textContent = 'Unavailable';
 });
+
+// Keep content scrolling independent of the sheet's dismissal gesture.
+for (const header of document.querySelectorAll('.sidebar-header, .stats-header')) {
+    let start;
+    header.addEventListener('pointerdown', event => {
+        if (event.target.closest('button') || !matchMedia('(max-width:760px), (max-height:540px)').matches) return;
+        start = event.clientY;
+        header.setPointerCapture(event.pointerId);
+    });
+    header.addEventListener('pointerup', event => {
+        if (event.clientY - start > 55) header.parentElement.classList.remove('visible', 'open');
+        start = undefined;
+    });
+    header.addEventListener('pointercancel', () => { start = undefined; });
+}

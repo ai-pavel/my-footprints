@@ -8,10 +8,19 @@ An interactive, single-page visualization of personal travel history built with 
 
 ## Features
 
-- **Interactive world map** with pan/zoom (D3 zoom, scale 1–15) and six projections in Controls → Projection. Open the gallery to choose Mercator (default), Natural Earth, Globe, Dual Hemisphere, Flat Earth or Home Centered. Previews reflect the active month, companion filter and home city. Press Escape to close without changing the map.
+- **Interactive world map** with pan/zoom (D3 zoom, scale 1–15) and six projections in Advanced → Projection. Open the gallery to choose Mercator (default, centered at 11.04° E to keep Chukotka together), Natural Earth, Globe, Dual Hemisphere, Flat Earth or Home Centered. Previews reflect the active month, companion filter and home city. Press Escape to close without changing the map.
+- **Advanced → Grid** toggles the grid on the map, in gallery previews and during playback. The grid starts on. Home Centered shows bearings every 30° from the selected city instead of geographic meridians. Distance rings stay visible independently.
 - **Globe and Dual Hemisphere**. Drag to rotate, use Shift + drag to pan, and scroll to zoom. The two hemispheres rotate together and stack vertically in portrait mode. The globe hides markers beyond the horizon.
-- **Home Centered**. Controls → Center lists only cities of residence, ordered by the first date of residence. The earliest city (Tomsk, Russia) is selected by default. Rings show 1,000, 3,000, 5,000, 10,000 and 15,000 km on a spherical Earth. Labels are hidden when crowded.
-- **Timeline scrubber** that steps through months with recorded visits or flights with a play/pause button; countries and city dots appear as the timeline advances.
+- **Home Centered**. Advanced → Center lists only cities of residence, ordered by the first date of residence. The earliest city (Tomsk, Russia) is selected by default. Rings show 1,000, 3,000, 5,000, 10,000 and 15,000 km on a spherical Earth. Labels are hidden when crowded.
+- **Timeline scrubber** that steps through months with visits, returns or flights with a play/pause button; countries and city dots appear as the timeline advances.
+- **Routes** uses the underlying trip sequence before story-only connections are added. The distance estimate sums great-circle legs, including the return to base. Lines and planes illustrate the sequence, not verified flights.
+- **Story Mode**<sup>beta</sup> plays visits through the selected month for the selected companion. Use the visit slider, previous/next buttons, pause and speed selector (0.5×–5×). The story includes its own route animation even if Routes is off. Escape or the close button returns to the map. Reduced motion skips animated travel.
+- **Confirmed flights**. A visit can specify `flight_from` as a country code and city (for example, `LTU/Vilnius`). This connects the preceding matching stop in the same trip even when dates overlap.
+- **Itinerary details**. Use `route_from` for an ordered overland or unspecified leg and `depart_from` for a departure city different from the current residence. An ordered `return_via` array adds stops on the way back without counting extra visits.
+- **Story connections**. Flights to or from Tomsk and Novosibirsk pass through Moscow except for Daejeon. Mauritius connects via Dubai and Buenos Aires via Frankfurt. These short transit scenes only affect playback. They do not add visits, color countries, or change Routes distances.
+- **Return to base**. The most recent residence remains the base until the next move, regardless of companion. Temporary stays in Daejeon and Kiev use `return_to: "RUS/Tomsk"` on the visit to restore Tomsk as the base on the end date. Overlapping visits and adjacent layovers are grouped into one trip. Trips ending on a move lead directly to the new residence. Return scenes use approximate dates inferred from the last day of the trip and do not affect recorded visits or visit statistics.
+- **Phone controls**. Pinch to zoom and drag to move or rotate. Pull down on the header to dismiss the visit or statistics sheet.
+- **Preferences**. Theme, projection, home city, companion, grid, route and aviation visibility and story speed are saved locally in this browser. The app works without storage. History opens at the latest month.
 - **Location types** with priority-based coloring per country:
   - 🟣 Residence (highest priority)
   - 🔵 Trip / Visit
@@ -35,6 +44,9 @@ src/
   map.js          # SVG layers, zoom, rotation and labels
   projections.mjs # projection layout and visibility
   gallery.js      # on-demand SVG projection previews
+  routes.js       # route arcs, distances and arrival animation
+  story.js        # playback and visit cards
+  settings.js     # optional local preferences
   model.mjs       # visit filtering, aggregation and clustering
   geography.mjs   # country codes and TopoJSON conversion
   vendor/         # local D3 and topojson-client with licenses
@@ -65,7 +77,7 @@ This starts Python's built-in HTTP server on http://localhost:8000. Open that UR
 
 ## Deployment
 
-The site is deployed to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` (or manually via **Actions → Deploy to GitHub Pages → Run workflow**). Only `index.html`, `src/` and `data/` are published.
+The site is deployed to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` (or manually via **Actions → Deploy to GitHub Pages → Run workflow**). The site publishes `index.html`, `src/`, `data/` and `assets/social-preview.png`. The Advanced panel footer shows the workflow run number and short commit SHA on Pages, or “Local build” when served directly.
 
 One-time setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**.
 

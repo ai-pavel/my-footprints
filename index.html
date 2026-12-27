@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="src/footprints.svg" type="image/svg+xml">
     <title>Footprints</title>
+    <meta property="og:title" content="Footprints">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://ai-pavel.github.io/footprints/">
+    <meta property="og:description" content="Explore a personal travel history on an interactive map, year by year.">
+    <meta property="og:image" content="https://ai-pavel.github.io/footprints/assets/social-preview.png">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="640">
+    <meta property="og:image:alt" content="Footprints globe with visited countries, cities and travel routes">
+    <meta name="twitter:card" content="summary_large_image">
     
     <script src="src/vendor/d3.min.js"></script>
     <script src="src/vendor/topojson-client.min.js"></script>
@@ -31,26 +40,43 @@
     </div>
 
     <button class="collapsible-header" id="controls-trigger" aria-expanded="false" aria-controls="controls-body" onclick="toggleControls()">
-        <span>Controls</span>
+        <span class="control-heading"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#adjustments"/></svg>Advanced</span>
         <span id="controls-chevron" class="chevron"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#down"/></svg></span>
     </button>
 
     <div class="collapsible-body" id="controls-body" inert>
     <div class="timeline-container">
         <div class="time-display">
-            <span>History</span>
+            <span class="control-heading"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#history"/></svg>History</span>
             <span id="current-date-label">Loading...</span>
         </div>
         <div class="timeline-controls">
             <button class="play-btn" id="play-pause-btn" onclick="togglePlay()" aria-label="Play history"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#play"/></svg></button>
-            <input type="range" id="time-slider" min="0" max="100" value="100" oninput="handleSliderChange()">
+            <input type="range" aria-label="History month" id="time-slider" min="0" max="100" value="100" oninput="handleSliderChange()">
         </div>
     </div>
 
+    <button id="story-start" disabled><svg class="icon" aria-hidden="true"><use href="src/icons.svg#play"/></svg><span>Story Mode<sup>beta</sup></span></button>
+    <div class="control-row">
+        <label class="control-label" for="routes-toggle"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#route"/></svg> Routes</label>
+        <label class="toggle-switch">
+            <input type="checkbox" id="routes-toggle" aria-describedby="route-info">
+            <span class="toggle-slider"></span>
+        </label>
+    </div>
+    <div id="route-info" hidden></div>
     <div class="control-row">
         <span class="control-label" title="Flights without companion data appear only under All"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#plane"/></svg> Aviation</span>
         <label class="toggle-switch" title="Toggle aviation layer">
-            <input type="checkbox" id="aviation-toggle" onchange="toggleAviation()">
+            <input type="checkbox" aria-label="Aviation" id="aviation-toggle" onchange="toggleAviation()">
+            <span class="toggle-slider"></span>
+        </label>
+    </div>
+
+    <div class="control-row">
+        <label class="control-label" for="grid-toggle"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#grid"/></svg> Grid</label>
+        <label class="toggle-switch" title="Show latitude and longitude lines">
+            <input type="checkbox" id="grid-toggle" checked>
             <span class="toggle-slider"></span>
         </label>
     </div>
@@ -81,6 +107,7 @@
         <select class="proj-select" id="home-city" onchange="updateProjection()"></select>
     </div>
     <div id="projection-tip" hidden></div>
+    <footer id="build-version">Local build</footer>
     </div>
 </div>
 
@@ -104,6 +131,28 @@
     <div id="tooltip"></div>
 </div>
 
+<section id="story" hidden aria-label="Travel story">
+    <div class="story-heading">
+        <div>
+            <div id="story-date"></div>
+            <h2 id="story-place"></h2>
+            <div id="story-details"></div>
+        </div>
+        <button class="close-btn" id="story-exit" aria-label="Exit story"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#close"/></svg></button>
+    </div>
+    <input type="range" id="story-seek" min="0" aria-label="Visit">
+    <div class="story-actions">
+        <button id="story-prev" aria-label="Previous visit"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#skip"/></svg></button>
+        <button id="story-play" aria-label="Pause story"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#pause"/></svg></button>
+        <button id="story-next" aria-label="Next visit"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#skip"/></svg></button>
+        <span id="story-count"></span>
+        <select id="story-speed" class="proj-select" aria-label="Playback speed">
+            <option value="0.5">0.5×</option><option value="1" selected>1×</option>
+            <option value="2">2×</option><option value="5">5×</option>
+        </select>
+    </div>
+</section>
+
 <button id="stats-trigger" onclick="toggleStatsPanel()">
     <span>View Stats</span><svg class="icon" aria-hidden="true"><use href="src/icons.svg#stats"/></svg>
 </button>
@@ -116,18 +165,21 @@
     <div class="stats-content">
         <div class="stat-group">
             <h3>Global Overview</h3>
-            <div style="display: flex; gap: 1rem; margin-bottom: 2rem; justify-content: space-between;">
+            <div class="overview-grid">
                 <div><div class="stat-number" id="stat-countries">0</div><div class="stat-sub">Countries</div></div>
                 <div><div class="stat-number" id="stat-trips">0</div><div class="stat-sub">Trips</div></div>
                 <div><div class="stat-number" id="stat-years">0</div><div class="stat-sub">Travel Years</div></div>
                 <div><div class="stat-number" id="stat-percentage">0%</div><div class="stat-sub">World Seen</div></div>
             </div>
             
-            <h3>Continent Coverage</h3>
+            <h3><svg class="icon" aria-hidden="true"><use href="src/icons.svg#continents"/></svg>Continent Coverage</h3>
             <div id="continent-stats"></div>
 
-            <h3 style="margin-top: 2rem;">Cardinal Extremes</h3>
+            <h3 style="margin-top: 2rem;"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#compass-rose"/></svg>Cardinal Extremes</h3>
             <div class="cardinal-grid" id="cardinal-stats"></div>
+
+            <h3 style="margin-top: 2rem;"><svg class="icon" aria-hidden="true"><use href="src/icons.svg#takeoff"/></svg>Aviation Log</h3>
+            <div id="flight-stats" style="margin-bottom: 2rem;"></div>
         </div>
         
         <div class="stat-group">
@@ -142,10 +194,7 @@
                 </div>
             </div>
 
-            <h3>Aviation Log</h3>
-            <div id="flight-stats" style="margin-bottom: 2rem;"></div>
-
-            <h3>Yearly Breakdown</h3>
+            <h3><svg class="icon" aria-hidden="true"><use href="src/icons.svg#calendar"/></svg>Yearly Breakdown</h3>
             <div id="year-stats"></div>
         </div>
     </div>
