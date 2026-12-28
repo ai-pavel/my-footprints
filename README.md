@@ -33,11 +33,14 @@ An interactive, single-page visualization of personal travel history built with 
 - **Stats overlay**: country count, % of world, travel-year count, continent coverage accordions, cardinal extremes (northernmost/southernmost/easternmost/westernmost), companion breakdown (solo/partner/family), aviation log, and a yearly accordion breakdown.
 - **Sidebar** showing visit cards for a clicked country or city dot.
 - **Light/dark theme** via `data-theme` attribute, defaults to OS preference.
+- **Installable, works offline**. The published site has a web app manifest and a service worker: install it from the browser, and after the first visit the map, all three map resolutions and the travel data open without a connection. A new deployment is picked up on the next visit.
 
 ## Project structure
 
 ```
 index.html        # markup + inline event handlers; links styles and scripts
+manifest.webmanifest # web app manifest (name, colors, icons)
+sw.js             # service worker template; `make site` fills in files and cache name
 src/
   styles.css      # all CSS (themes, map, panels, sidebar, stats overlay)
   app.js          # timeline, stats, sidebar, theme
@@ -47,6 +50,8 @@ src/
   routes.js       # route arcs, distances and arrival animation
   story.js        # playback and visit cards
   settings.js     # optional local preferences
+  pwa.js          # registers the service worker over HTTPS
+  app-icons/      # app icon (icon.svg) and PNG renders from `make icons`
   model.mjs       # visit filtering, aggregation and clustering
   geography.mjs   # country codes and TopoJSON conversion
   vendor/         # local D3 and topojson-client with licenses
@@ -87,7 +92,7 @@ This starts Python's built-in HTTP server on http://localhost:8000. Open that UR
 
 ## Deployment
 
-The site is deployed to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` (or manually via **Actions → Deploy to GitHub Pages → Run workflow**). The site publishes `index.html`, `src/`, `data/` and `assets/social-preview.png`. The Advanced panel footer shows the workflow run number and short commit SHA on Pages, or “Local build” when served directly.
+The site is deployed to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` (or manually via **Actions → Deploy to GitHub Pages → Run workflow**). The workflow runs `make site`, which assembles `index.html`, `manifest.webmanifest`, `src/`, `data/` and `assets/social-preview.png` into `_site/` and generates `sw.js` with the list of files to keep offline and a cache name from their hash. The service worker registers only over HTTPS, so `make serve` always shows your latest edits. The Advanced panel footer shows the workflow run number and short commit SHA on Pages, or “Local build” when served directly.
 
 One-time setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**.
 
@@ -95,7 +100,7 @@ Once deployed, the map is available at https://ai-pavel.github.io/my-footprints/
 
 ## Tests
 
-Run `node --test tests/map.test.mjs` with Node.js 20 or later. No package installation is needed. The Pages workflow runs the same tests before deployment, including continuity checks for Routes and Story Mode with every companion filter.
+Run `make test` (`node --test tests/map.test.mjs`) with Node.js 20 or later. No package installation is needed. The Pages workflow runs the same tests before deployment, including continuity checks for Routes and Story Mode with every companion filter.
 
 ## Local dependencies
 

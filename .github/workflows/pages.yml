@@ -24,14 +24,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Check routes and map
-        run: node --test tests/map.test.mjs
+        run: make test
 
       - name: Assemble site
-        run: |
-          mkdir -p _site/assets
-          cp assets/social-preview.png _site/assets/
-          cp -r src data _site/
-          sed "s/Local build/Build #${GITHUB_RUN_NUMBER} · ${GITHUB_SHA:0:7}/" index.html > _site/index.html
+        run: make site BUILD="Build #${GITHUB_RUN_NUMBER} · ${GITHUB_SHA:0:7}"
 
       - uses: actions/configure-pages@v5
 
