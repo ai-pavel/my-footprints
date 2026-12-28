@@ -34,7 +34,9 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
     let savedView, scene, progress, flight, lastEvents;
     const radius = d3.scaleSqrt().domain([1, 10]).range([4, 9]).clamp(true);
     let width, height, view, state, transform = d3.zoomIdentity;
-    let requested, frame, projected, paths = new Map();
+    let requested, frame, projected, groupsAtScale, groupScale, activeLand, touching = false;
+    const layers = new Map();
+    const projectedLevels = new Set();
     let rotation, dirty, previous, verticalSign, coarse, moving;
     let inertia, lastMove, velocity;
     function turn(dx,dy) {
@@ -88,6 +90,7 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
         })
         .on('zoom', event => {
             const source = event.sourceEvent;
+            if (source?.type === 'touchmove') touching = true;
             const drag = source?.type === 'mousemove' ||
                 (source?.type === 'touchmove' && source.touches.length === 1);
             if (view.globe && drag && !source.shiftKey) {
@@ -107,6 +110,8 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
             hideTooltip();
             if (!frame) frame = requestAnimationFrame(renderView);
         }).on('end', event => {
+            if (touching && !frame) frame = requestAnimationFrame(renderView);
+            touching = false;
             // Rotation consumes drag deltas without translating the SVG.
             if (event.transform !== transform) {
                 const spin = velocity && performance.now() - lastMove < 80 &&
@@ -125,26 +130,44 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
     svg.call(zoom);
 
     function paint() {
-        land.selectAll('path').attr('class', f => {
+        activeLand?.selectAll('path').attr('class', f => {
             const type = state.countries.get(f.code);
             return 'country ' + (type === 'trip' ? 'visited' : type || '');
         });
     }
 
     function drawLand(features, level) {
-        if (!paths.has(level)) {
-            paths.set(level, features.map(f => ({ ...f, path: view.path(f) })));
+        // Keep parsed SVG paths so ending a gesture doesn't reparse the 10m map.
+        if (!layers.has(level)) layers.set(level, land.append('g'));
+        const layer = layers.get(level);
+        if (!projectedLevels.has(level)) {
+            layer.selectAll('path').data(features).join(enter =>
+                enter.append('path')
+                    .on('mouseover', (e, d) => showTooltip(e, d.properties.name))
+                    .on('mouseout', hideTooltip)
+                    .on('click', (e, d) => countryClick(e, d.code)))
+                .attr('d', view.path);
+            projectedLevels.add(level);
         }
-        land.attr('data-detail', level).selectAll('path').data(paths.get(level)).join(enter =>
-            enter.append('path')
-                .on('mouseover', (e, d) => showTooltip(e, d.properties.name))
-                .on('mouseout', hideTooltip)
-                .on('click', (e, d) => countryClick(e, d.code)))
-            .attr('d', d => d.path);
+        if (layer === activeLand) return;
+        activeLand?.attr('display', 'none');
+        activeLand = layer.attr('display', null);
+        land.attr('data-detail', level);
         paint();
     }
 
-    let currentFeatures;
+    let currentFeatures, medium;
+    function renderLand() {
+        if (moving && coarse) return drawLand(coarse, 110);
+        if (!currentFeatures) return;
+        const { features, level } = currentFeatures;
+        if (touching && level === 10) {
+            if (medium) return drawLand(medium, 50);
+            if (coarse) return drawLand(coarse, 110);
+        }
+        drawLand(features, level);
+    }
+
     async function detail() {
         const level = transform.k >= 6 ? 10 : transform.k >= 2 ? 50 : 110;
         if (requested === level) return;
@@ -153,8 +176,13 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
             const features = await geography(level);
             if (requested !== level) return;
             if (level === 110) coarse = features;
+            if (level === 50) medium = features;
             currentFeatures = {features, level};
-            drawLand(features, level);
+            renderLand();
+            // A single pinch can skip the intermediate zoom level.
+            if (level === 10 && !medium && matchMedia('(any-pointer: coarse)').matches) {
+                geography(50).then(f => { medium = f; }).catch(() => { /* Use 110m instead. */ });
+            }
             document.querySelector('#map-error').hidden = true;
         } catch (error) {
             if (requested !== level) return;
@@ -182,18 +210,21 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
         if (dirty) {
             dirty = false;
             view.rotate(rotation);
-            paths.clear();
-            // Use simplified coastlines while dragging and restore full detail at rest.
-            if (moving && coarse) drawLand(coarse, 110);
-            else if (currentFeatures) drawLand(currentFeatures.features, currentFeatures.level);
+            projectedLevels.clear();
             drawGrid();
             projectCities();
         }
+        renderLand();
         routes.draw(view, transform, rotated, savedView ? progress : null);
-        const groups = cluster(projected.map(p => {
-            const [x,y] = transform.apply(p.xy);
-            return { ...p, x, y };
-        }));
+        // Panning only translates cluster centers. Keep membership stable at the edges.
+        const { k, x, y } = transform;
+        if (groupScale !== k) {
+            groupsAtScale = cluster(projected.map(p => ({ ...p, x: p.xy[0] * k, y: p.xy[1] * k })));
+            groupScale = k;
+        }
+        const groups = groupsAtScale
+            .filter(g => g.x + x >= -32 && g.x + x <= width + 32 && g.y + y >= -32 && g.y + y <= height + 32)
+            .map(g => ({ ...g, x: g.x + x, y: g.y + y }));
         const markers = dots.selectAll('g').data(groups, d => d.key).join(enter => {
             const marker = enter.append('g').on('click', focus)
                 .on('mouseover', (e, d) => showTooltip(e, d.members.map(m =>
@@ -243,6 +274,7 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
     }
 
     function projectCities() {
+        groupScale = null;
         projected = state.cities.map(city => ({ city, key: city.key, xy: view.point(city.coordinates) }))
             .filter(p => p.xy);
     }
@@ -338,7 +370,7 @@ export function createMap({ showTooltip, hideTooltip, countryClick, cityClick, g
         tip.textContent = matchMedia('(pointer: coarse)').matches
             ? 'Drag to rotate · Pinch to zoom' : 'Drag to rotate · Shift + drag to pan';
         drawFrame();
-        paths.clear();
+        projectedLevels.clear();
         requested = null;
         const [x,y] = (center && view.point(center)) || [w/2,h/2];
         svg.call(zoom.transform, d3.zoomIdentity.translate(w/2,h/2)

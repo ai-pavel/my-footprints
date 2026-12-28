@@ -26,7 +26,7 @@ An interactive, single-page visualization of personal travel history built with 
   - 🔵 Trip / Visit
   - 🟠 Layover (lowest priority, dashed outline)
   - UK subdivided into England/Scotland/Wales/Northern Ireland on the data side but aggregated under the United Kingdom on the map.
-- **Zoom and detail**. Click a numbered cluster to zoom into its cities. At 15×, a remaining cluster opens a shared visit list. Marker size reflects matching visit count. Labels appear where space permits from 4×. Map detail switches from 110m to 50m at 2× and to 10m at 6×.
+- **Zoom and detail**. Click a numbered cluster to zoom into its cities. At 15×, a remaining cluster opens a shared visit list. Marker size reflects matching visit count. Labels appear where space permits from 4×. Map detail switches from 110m to 50m at 2× and to 10m at 6×. At high zoom, touch gestures temporarily use 50m coastlines (110m while rotating the globe or if 50m is unavailable). Full detail returns when movement stops.
 - **Island insets**. The Maldives chain, Mahé in Seychelles and the main island of Mauritius appear at independent scales next to their visit markers. Click an inset to open the country history. Insets appear when markers are separate and space permits. Run `node scripts/islands.mjs` to regenerate the outlines from Natural Earth 10m.
 - **Filters**. The selected month includes all visits through its last day. Companion and date filters apply to countries, cities, cards, flights and statistics. Flights without a companion appear only under All.
 - **Aviation layer** (toggleable) showing plane/helicopter markers per city.
