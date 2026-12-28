@@ -27,7 +27,8 @@ jobs:
         run: make test
 
       - name: Assemble site
-        run: make site BUILD="Build #${GITHUB_RUN_NUMBER} · ${GITHUB_SHA:0:7}"
+        run: |
+          make site BUILD="Build #${GITHUB_RUN_NUMBER} · ${GITHUB_SHA:0:7}"
 
       - uses: actions/configure-pages@v5
 
