@@ -295,21 +295,25 @@ test('recorded layovers on a shared or approximate date follow their order', () 
 
 test('Vilnius flights follow confirmed directions even when dates coincide', () => {
     const flights = [
-        ['2014-02-25', 'Vilnius', 'Oslo'],
-        ['2014-04-14', 'Helsinki', 'Vilnius'],
-        ['2014-05-14', 'Belek', 'Vilnius']
+        ['2014-02-25', 'Vilnius', 'Oslo', 'Malaga'],
+        // No direct flights between Vilnius and Malaga: Helsinki both ways.
+        ['2014-04-14', 'Helsinki', 'Vilnius', 'Helsinki'],
+        ['2014-05-14', 'Belek', 'Vilnius', 'Malaga']
     ];
     for (const companion of ['all', 'solo']) {
         const events = routeJourney(data.travels, companion, '2014-05');
         {
-            for (const [date, origin, destination] of flights) {
+            for (const [date, origin, destination, next] of flights) {
                 const i = events.findIndex(e => e.date === date && e.city === destination);
                 assert.ok(i > 0, destination);
                 assert.equal(events[i-1].city, origin);
                 assert.equal(events[i].fromCity, origin);
                 assert.deepEqual(events[i].from, events[i-1].coordinates);
-                assert.equal(events[i+1].city, 'Malaga');
+                assert.equal(events[i+1].city, next);
                 assert.equal(events[i+1].fromCity, destination);
+                const home = events.slice(i+1).find(e => e.location.type === 'residence');
+                assert.equal(home.city, 'Malaga');
+                assert.equal(home.fromCity, next === 'Malaga' ? destination : next);
             }
         }
     }
