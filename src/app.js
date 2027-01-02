@@ -1,7 +1,7 @@
 import { createStory } from './story.js';
 import { remember, restorePreferences, prefersDark } from './settings.js';
 import { formatKm, kilometres } from './routes.js';
-import { snapshot, mapCode, residenceCities, routeJourney, storyStops } from './model.mjs';
+import { snapshot, mapCode, residenceCities, routeJourney } from './model.mjs';
 import { createMap } from './map.js';
 
 d3.json("data/data.json").then((data) => {
@@ -399,7 +399,7 @@ d3.json("data/data.json").then((data) => {
                 const year = v.date.split('-')[0];
                 if(year === 'Present') return;
                 if (!tripsByYear[year]) tripsByYear[year] = [];
-                tripsByYear[year].push({ city: t.city, country: t.country_name, code: t.country_code, date: v.date, type: t.type, custom_date_label: t.custom_date_label, approximate: v.approximate });
+                tripsByYear[year].push({ city: t.city, country: t.country_name, code: t.country_code, date: v.date, order: v.order, type: t.type, companion: t.companion, custom_date_label: t.custom_date_label, approximate: v.approximate });
             });
         });
 
@@ -407,7 +407,8 @@ d3.json("data/data.json").then((data) => {
         yearStatsContainer.innerHTML = '';
         Object.keys(tripsByYear).sort().reverse().forEach((year) => {
             const trips = tripsByYear[year];
-            trips.sort((a, b) => new Date(b.date) - new Date(a.date));
+            // Newest first; stops sharing a date keep their recorded sequence, latest on top.
+            trips.sort((a, b) => b.date.localeCompare(a.date) || (b.order ?? 0) - (a.order ?? 0));
             const wrapper = document.createElement('div');
             wrapper.className = 'accordion-item';
             const innerList = trips.map(t => {
@@ -415,8 +416,12 @@ d3.json("data/data.json").then((data) => {
                 if (t.approximate) {
                     dateText = approximate + dateText;
                 }
+                const labelled = (name, label) => `<span title="${label}" role="img" aria-label="${label}">${icon(name)}</span>`;
+                const residence = t.type === 'residence' ? ' ' + labelled('home', 'Residence') : '';
+                const comp = getCompanion(t.companion);
+                const companion = labelled(t.companion in companionTypes ? t.companion : 'solo', comp.label);
                 return `
-                <div class="trip-entry"><span>${getFlag(t.code)} ${t.city}, ${t.country}</span><span style="font-size:0.8rem; opacity:0.7">${dateText}</span></div>
+                <div class="trip-entry"><span>${getFlag(t.code)} ${t.city}, ${t.country}${residence}</span><span style="font-size:0.8rem; white-space:nowrap"><span style="opacity:0.7">${dateText}</span> ${companion}</span></div>
             `}).join('');
             wrapper.innerHTML = `
                 <div class="accordion-header" onclick="toggleAccordion('year-${year}')"><span>${year}</span><span>${trips.length} trips</span></div>
@@ -486,7 +491,7 @@ d3.json("data/data.json").then((data) => {
             if (playInterval) togglePlay();
             closeSidebar();
             document.querySelector('#stats-overlay').classList.remove('visible');
-            return storyStops(state.events, data);
+            return state.events;
         },
         showEvent(events) {
             // Keep later stops in the same month out of the current scene.

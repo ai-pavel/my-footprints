@@ -13,11 +13,12 @@ An interactive, single-page visualization of personal travel history built with 
 - **Globe and Dual Hemisphere**. Drag to rotate, use Shift + drag to pan, and scroll to zoom. The two hemispheres rotate together and stack vertically in portrait mode. The globe hides markers beyond the horizon.
 - **Home Centered**. Advanced → Center lists only cities of residence, ordered by the first date of residence. The earliest city (Tomsk, Russia) is selected by default. Rings show 1,000, 3,000, 5,000, 10,000 and 15,000 km on a spherical Earth. Labels are hidden when crowded.
 - **Timeline scrubber** that steps through months with visits, returns or flights with a play/pause button; countries and city dots appear as the timeline advances.
-- **Routes** uses the underlying trip sequence before story-only connections are added. The distance estimate sums great-circle legs, including the return to base. Lines and planes illustrate the sequence, not verified flights.
+- **Routes** draws the recorded trip sequence, the same one Story Mode plays. The distance estimate sums great-circle legs, including the return to base. Lines and planes illustrate the sequence, not verified flights.
 - **Story Mode**<sup>beta</sup> plays visits through the selected month for the selected companion. Use the visit slider, previous/next buttons, pause and speed selector (0.5×–5×). The story includes its own route animation even if Routes is off. Escape or the close button returns to the map. Reduced motion skips animated travel.
 - **Confirmed flights**. A visit can specify `flight_from` as a country code and city (for example, `LTU/Vilnius`). This connects the preceding matching stop in the same trip even when dates overlap.
-- **Itinerary details**. Use `route_from` for an ordered overland or unspecified leg and `depart_from` for a departure city or ordered list of stops between the residence and the first visit. Use `return_via` for the ordered stops on the way back. Both appear in Routes and Story Mode without counting extra visits.
-- **Story connections**. Flights to or from Tomsk and Novosibirsk pass through Moscow except for Daejeon. Mauritius connects via Dubai and Buenos Aires via Frankfurt. These short transit scenes only affect playback. They do not add visits, color countries, or change Routes distances.
+- **Same-day and approximate stops**. When several visits share a date, or the exact dates are unknown and the same approximate date is used, give each visit an `order` (1, 2, 3…). Routes and Story Mode then connect them in that sequence, for example Tomsk → Novosibirsk → Seoul → Daejeon. Without `order`, no leg is drawn between visits on the same date unless `flight_from` or `route_from` names it.
+- **Itinerary details**. Use `route_from` for an ordered overland or unspecified leg and `depart_from` for a departure city or ordered list of stops between the residence and the first visit. Use `return_via` for the ordered stops on the way back. Both appear in Routes and Story Mode without counting extra visits. If `route_from` or `flight_from` names an earlier stop of the same trip that is not the preceding one, the route passes through that stop again first.
+- **Story Mode follows the data**. It plays exactly the recorded stops that Routes draws, with nothing added for playback. Connections are recorded as layover visits, so trips from Tomsk pass through Moscow (or go to Novosibirsk directly) because the data says so.
 - **Return to base**. The most recent residence remains the base until the next move, regardless of companion. Temporary stays in Daejeon, Kiev and Malaga use `return_to: "RUS/Tomsk"` on the visit to restore Tomsk as the base on the end date. Overlapping visits and adjacent layovers are grouped into one trip. Trips ending on a move lead directly to the new residence. Return scenes use approximate dates inferred from the last day of the trip and do not affect recorded visits or visit statistics.
 - **Phone controls**. Pinch to zoom and drag to move or rotate. Pull down on the header to dismiss the visit or statistics sheet.
 - **Preferences**. Theme, projection, home city, companion, grid, route and aviation visibility and story speed are saved locally in this browser. The app works without storage. History opens at the latest month.
@@ -63,20 +64,18 @@ data/
 
 ## Data format
 
-`data/data.json` stores visits, aviation entries and optional Story Mode connections.
+`data/data.json` stores visits and aviation entries.
 
-- `travels` — array of trip/residence/layover entries. Each entry has `country_code`, `country_name`, `city`, `continent`, `coordinates` (`[lon, lat]`), `type`, `companion`, and a `visits` array of `{ date, end_date?, approximate? }`. Special flags: `exclude_from_stats` (e.g. birthplace) and `custom_date_label` (e.g. "1994 - 1999").
+- `travels` — array of trip/residence/layover entries. Each entry has `country_code`, `country_name`, `city`, `continent`, `coordinates` (`[lon, lat]`), `type`, `companion`, and a `visits` array of `{ date, end_date?, approximate?, order? }`. `order` sequences visits that share a date. Special flags: `exclude_from_stats` (e.g. birthplace) and `custom_date_label` (e.g. "1994 - 1999").
 - `flightData` — array of aviation entries by city with plane/helicopter modes and dates.
-- `transit_hubs` lists places used only for connections. Each needs `country_code`, `country_name`, `city` and `coordinates`. Places already in `travels` can be referenced directly.
-- `transit_rules` applies recurring connections to either end of a leg. The first matching rule per endpoint wins. List hubs in departure order from the named cities. Arrivals use the reverse order.
 
-For example, this rule connects two cities through Moscow unless the other endpoint is Daejeon.
+A connection is normally a layover visit with the same date as the next stop and an `order` before it:
 
 ```json
-{ "cities": ["RUS/Tomsk", "RUS/Novosibirsk"], "except": ["KOR/Daejeon"], "via": ["RUS/Moscow"] }
+{ "city": "Moscow", "type": "layover", "visits": [{ "date": "2017-07-13", "order": 1 }, { "date": "2017-07-17" }] }
 ```
 
-For a specific visit, add `"via": ["ARE/Dubai"]` to its entry in `visits`. This overrides recurring rules on the inbound leg and reverses the list on a direct return to base. Use `"via": []` to fly directly. These connections only appear in Story Mode. Use `return_via` for return stops that also belong in Routes.
+Every stop in the current data is a recorded visit. `depart_from`, `return_via` and a `route_from` that names an earlier stop are still supported for a stop that should be on the route without a visit.
 
 The local SVG sprite in `src/icons.svg` supplies interface and aviation icons. The header and browser tab share `src/footprints.svg`.
 

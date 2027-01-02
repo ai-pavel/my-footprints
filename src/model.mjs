@@ -65,19 +65,25 @@ export function cluster(points) {
     return groups;
 }
 
-// Record order is not a flight log. Do not infer legs across ambiguous dates,
-// repeated cities or visits omitted by the companion filter.
+// Visits on the same date follow their `order`. Without one, a confirmed
+// arrival comes after its departure stop and a move to a new residence last.
+const rank = v => v.order ?? (v.location.type === 'residence' ? 1e9 : v.flight_from ? 1 : 0);
+const chronological = (a,b) => a.date.localeCompare(b.date) || rank(a) - rank(b);
+const tied = (a,b) => !!a && !!b && a.date === b.date && (a.order == null || b.order == null);
+
+// Record order is not a flight log. Do not infer legs across dates shared
+// without an `order`, repeated cities or visits omitted by the companion filter.
 export function journey(travels, companion = 'all') {
     const visits = travels.flatMap(t => t.visits.map(v => ({
         ...v, location: t, coordinates: t.coordinates, city: t.city
-    }))).sort((a,b) => a.date.localeCompare(b.date));
+    }))).sort(chronological);
     const matches = v => companion === 'all' || v.location.companion === companion;
     const events = [];
     visits.forEach((v,i) => {
         if (!matches(v)) return;
         const prev = visits[i-1];
-        if (prev && matches(prev) && prev.date !== visits[i-2]?.date &&
-            prev.date !== v.date && v.date !== visits[i+1]?.date &&
+        if (prev && matches(prev) && !tied(visits[i-2], prev) &&
+            !tied(prev, v) && !tied(v, visits[i+1]) &&
             String(prev.coordinates) !== String(v.coordinates)) {
             v.from = prev.coordinates;
             v.fromCity = prev.city;
@@ -104,10 +110,7 @@ export function routeJourney(travels, companion = 'all', month = '9999-12') {
             date: stay.end_date, returning: true, approximate: true, companion: stay.location.companion
         });
     }
-    // On a shared date, place confirmed arrivals after their departure stop
-    // and before a move to a new residence.
-    const dayOrder = v => v.location.type === 'residence' ? 2 : v.flight_from ? 1 : 0;
-    visits.sort((a,b) => a.date.localeCompare(b.date) || dayOrder(a) - dayOrder(b));
+    visits.sort(chronological);
     const scenes = [];
     const visible = v => companion === 'all' || (v.companion ?? v.location.companion) === companion;
     let base, trip;
@@ -119,8 +122,6 @@ export function routeJourney(travels, companion = 'all', month = '9999-12') {
         if (origin && String(origin.coordinates) !== String(stop.coordinates)) {
             scene.from = origin.coordinates;
             scene.fromCity = origin.city;
-            scene.fromKey = cityKey(origin.location);
-            if (stop.returning && origin.via) scene.via = [...origin.via].reverse();
         }
         return scene;
     }
@@ -154,8 +155,13 @@ export function routeJourney(travels, companion = 'all', month = '9999-12') {
             : base;
         scenes.push(depart(first, origin));
         for (const stop of selected.slice(1)) {
-            const previous = scenes.at(-1);
+            let previous = scenes.at(-1);
             const source = stop.flight_from || stop.route_from;
+            // A leg can start somewhere other than the preceding stop, such as
+            // the city a day trip set out from: pass through that place first.
+            if (source && source !== cityKey(previous.location)) {
+                previous = connect([source], previous, stop, stop.date, stop.location.companion);
+            }
             const linked = source ? source === cityKey(previous.location) : stop.fromCity === previous.city;
             scenes.push(depart(stop, linked ? previous : null));
         }
@@ -190,41 +196,4 @@ export function routeJourney(travels, companion = 'all', month = '9999-12') {
     }
     finish();
     return scenes.filter(scene => scene.date.slice(0,7) <= month);
-}
-
-// Story waypoints split playback legs without changing visits or route distances.
-export function storyStops(events, { travels, transit_hubs = [], transit_rules = [] }) {
-    const locations = new Map([...travels, ...transit_hubs].map(loc => [cityKey(loc), loc]));
-    function outbound(key, other) {
-        return transit_rules.find(rule =>
-            rule.cities.includes(key) && !rule.except?.includes(other)
-        )?.via ?? [];
-    }
-
-    return events.flatMap(event => {
-        if (!event.from) return [event];
-        const destination = cityKey(event.location);
-        const keys = event.via ?? [
-            ...outbound(event.fromKey, destination),
-            ...[...outbound(destination, event.fromKey)].reverse()
-        ];
-        if (!keys.length) return [event];
-
-        const stops = [];
-        let { from, fromCity, fromKey } = event;
-        for (const key of keys) {
-            if (key === fromKey || key === destination) continue;
-            const hub = locations.get(key);
-            if (!hub) throw new Error('Unknown transit hub: ' + key);
-            stops.push({
-                transit: true, location: hub, city: hub.city, coordinates: hub.coordinates,
-                from, fromCity, fromKey, onward: event.city, date: event.date,
-                companion: event.companion ?? event.location.companion, via: []
-            });
-            from = hub.coordinates;
-            fromCity = hub.city;
-            fromKey = key;
-        }
-        return [...stops, { ...event, from, fromCity, fromKey, via: [] }];
-    });
 }
